@@ -2,7 +2,7 @@
 name = "openmix"
 version = "0.1.1"
 description = "Simple, open-source per-app audio mixer for Windows"
-authors = ["johnnydev"]
+authors = ["liljohnnydev"]
 license = "MIT"
 edition = "2021"
 
