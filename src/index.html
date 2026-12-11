@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenMix</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div>
+        <strong>OpenMix</strong>
+        <span class="badge">v0.1.1-pre</span>
+      </div>
+      <button id="refresh-btn" class="btn-small" title="Refresh audio sessions">Refresh</button>
+    </header>
+
+    <div id="update-banner" class="update-banner hidden">
+      <span id="update-text">New update available!</span>
+      <button id="update-btn" class="btn-primary">Update & Restart</button>
+    </div>
+
+    <main>
+      <section class="card master-card">
+        <div class="row-header">
+          <span>Master Output</span>
+          <span id="master-pct">100%</span>
+        </div>
+        <div class="controls">
+          <button id="master-mute" class="mute-btn">Mute</button>
+          <input id="master-slider" type="range" min="0" max="100" value="100" />
+        </div>
+      </section>
+
+      <div class="section-label">Active Applications</div>
+      <section id="apps-list" class="apps-list"></section>
+    </main>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

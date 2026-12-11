@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpenMix — Lightweight Open-Source Audio Mixer for Windows</title>
+    <style>
+      body {
+        font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+        background: #0d1117;
+        color: #e6edf3;
+        max-width: 680px;
+        margin: 80px auto;
+        padding: 0 20px;
+        line-height: 1.6;
+      }
+      h1 { font-size: 2.4rem; margin-bottom: 0.3rem; }
+      .sub { color: #8b949e; font-size: 1.15rem; margin-bottom: 2rem; }
+      .cta-box {
+        background: #161b22;
+        border: 1px solid #30363d;
+        border-radius: 10px;
+        padding: 24px;
+        margin-bottom: 2rem;
+      }
+      .btn {
+        display: inline-block;
+        background: #2ea043;
+        color: #fff;
+        text-decoration: none;
+        font-weight: 600;
+        padding: 12px 22px;
+        border-radius: 6px;
+        margin-right: 12px;
+      }
+      .btn:hover { background: #3fb950; }
+      .link { color: #58a6ff; text-decoration: none; }
+      ul { padding-left: 20px; color: #c9d1d9; }
+      li { margin-bottom: 8px; }
+    </style>
+  </head>
+  <body>
+    <h1>OpenMix</h1>
+    <p class="sub">Fast, free, open-source per-app volume mixer for Windows. No accounts. No bloat. No AI gimmicks.</p>
+
+    <div class="cta-box">
+      <a id="dl-btn" class="btn" href="https://github.com/YOUR_USERNAME/openmix/releases">
+        Download for Windows (Pre-release v0.1.1)
+      </a>
+      <a class="link" href="https://github.com/YOUR_USERNAME/openmix">View Source on GitHub →</a>
+      <p id="meta" style="color:#8b949e; font-size:0.85rem; margin-top:12px;">
+        Windows 10 / 11 (64-bit) • MIT License • Auto-updating NSIS installer
+      </p>
+    </div>
+
+    <h3>Why OpenMix?</h3>
+    <ul>
+      <li><strong>Tiny footprint:</strong> Built with Rust & Windows WASAPI (~8 MB installer).</li>
+      <li><strong>Zero background bloat:</strong> No accounts, no telemetry, no 500 MB driver suites.</li>
+      <li><strong>100% Free & Open Source:</strong> Auditable code, community-driven.</li>
+    </ul>
+
+    <script>
+      fetch("./latest.json")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data) return;
+          const winUrl = data.platforms?.["windows-x86_64"]?.url;
+          const btn = document.getElementById("dl-btn");
+          if (winUrl) btn.href = winUrl;
+          if (data.version) btn.textContent = `Download for Windows (v${data.version} Pre-release)`;
+        })
+        .catch(() => {});
+    </script>
+  </body>
+</html>
