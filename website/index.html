@@ -65,12 +65,19 @@
         .then((r) => (r.ok ? r.json() : null))
         .then((data) => {
           if (!data) return;
-          const winUrl = data.platforms?.["windows-x86_64"]?.url;
           const btn = document.getElementById("dl-btn");
+          const ver = data.version || "0.1.1";
+          if (data.version) {
+            btn.textContent = `Download for Windows (v${ver} Pre-release)`;
+          }
+
+          let winUrl = data.platforms?.["windows-x86_64"]?.url;
+          if (winUrl && winUrl.includes("api.github.com/repos/")) {
+            winUrl = `https://github.com/liljohnnydev/openmix/releases/download/v${ver}/OpenMix_${ver}_x64-setup.exe`;
+          }
           if (winUrl) btn.href = winUrl;
-          if (data.version) btn.textContent = `Download for Windows (v${data.version} Pre-release)`;
         })
         .catch(() => {});
     </script>
-  </body>
+   </body>
 </html>
