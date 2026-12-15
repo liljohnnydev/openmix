@@ -196,8 +196,9 @@ pub fn run() {
         )
         .setup(|app| {
             #[cfg(desktop)]
-            app.handle()
-                .plugin(tauri_plugin_updater::Builder::new().build())?;
+            if let Ok(updater) = tauri_plugin_updater::Builder::new().build() {
+                let _ = app.handle().plugin(updater);
+            }
 
             let _ = app.global_shortcut().register("Alt+Shift+M");
 
