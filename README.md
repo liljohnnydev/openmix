@@ -1,7 +1,10 @@
-# Tauri + Vanilla
+# OpenMix
 
-This template should help get you started developing with Tauri in vanilla HTML, CSS and Javascript.
+Lightweight, open-source per-app audio mixer for Windows 10 & 11 built with **Rust + Tauri v2 + WASAPI** (~2 MB installer).
 
-## Recommended IDE Setup
+- **Download Latest Installer:** [GitHub Releases](https://github.com/liljohnnydev/openmix/releases/latest)
+- **Website:** [liljohnnydev.github.io/openmix](https://liljohnnydev.github.io/openmix)
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+## License
+
+MIT

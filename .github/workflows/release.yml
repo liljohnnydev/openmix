@@ -1,7 +1,9 @@
-name: Release & Deploy GitHub Pages
+name: Build Release & Deploy Website
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
   workflow_dispatch:
@@ -12,18 +14,19 @@ permissions:
   id-token: write
 
 jobs:
-  build-and-release:
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Setup Node
+      - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: "npm"
+          node-version: 20
+          cache: npm
 
-      - name: Setup Rust
+      - name: Install Rust Stable
         uses: dtolnay/rust-toolchain@stable
 
       - name: Rust Cache
@@ -31,24 +34,23 @@ jobs:
         with:
           workspaces: "./src-tauri -> target"
 
-      - name: Install frontend dependencies
-        run: npm install
+      - name: Install Frontend Dependencies
+        run: npm ci
 
-      - name: Build & Publish Pre-Release
-        uses: tauri-apps/tauri-action@v1
+      - name: Build & Publish Tauri Release
+        uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
-          releaseName: "OpenMix v__VERSION__ (Pre-release)"
-          releaseBody: "Pre-release build of OpenMix. Download the `-setup.exe` file below to install."
+          releaseName: "OpenMix v__VERSION__"
+          releaseBody: "Download `OpenMix___VERSION___x64-setup.exe` (recommended) or `.msi` below to install OpenMix for Windows 10/11."
           releaseDraft: false
-          prerelease: true
+          prerelease: false
 
   deploy-pages:
-    needs: build-and-release
+    needs: [release]
+    if: always() && (github.ref == 'refs/heads/main' || needs.release.result == 'success')
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -56,20 +58,24 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Copy latest.json from Release into website folder
+      - name: Prepare Website Bundle (Non-Failing Asset Sync)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(jq -r '.version' src-tauri/tauri.conf.json)
-          gh release download "v${VERSION}" --pattern "latest.json" --dir ./website --clobber
+          echo "Syncing website for v${VERSION}..."
+          # Download latest.json for updater if a published release has it; never fail if absent
+          gh release download "v${VERSION}" --pattern "latest.json" --dir website --clobber 2>/dev/null || \
+          gh release download --pattern "latest.json" --dir website --clobber 2>/dev/null || \
+          echo "No latest.json asset yet — skipping optional updater manifest."
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
-      - name: Upload Pages artifact
+      - name: Upload Pages Artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "./website"
+          path: ./website
 
       - name: Deploy to GitHub Pages
         id: deployment

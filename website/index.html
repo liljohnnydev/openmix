@@ -3,81 +3,192 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OpenMix — Lightweight Open-Source Audio Mixer for Windows</title>
+    <title>OpenMix — Per-App Audio Mixer for Windows</title>
     <style>
+      :root {
+        --bg: #0b0d10;
+        --card: #12161b;
+        --border: #232a34;
+        --text: #f0f3f6;
+        --muted: #8b949e;
+        --accent: #3fb950;
+        --accent-hover: #4ac95d;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
       body {
-        font-family: system-ui, -apple-system, Segoe UI, sans-serif;
-        background: #0d1117;
-        color: #e6edf3;
-        max-width: 680px;
-        margin: 80px auto;
-        padding: 0 20px;
-        line-height: 1.6;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--bg);
+        color: var(--text);
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        padding: 20px;
       }
-      h1 { font-size: 2.4rem; margin-bottom: 0.3rem; }
-      .sub { color: #8b949e; font-size: 1.15rem; margin-bottom: 2rem; }
-      .cta-box {
-        background: #161b22;
-        border: 1px solid #30363d;
-        border-radius: 10px;
-        padding: 24px;
-        margin-bottom: 2rem;
+
+      .box {
+        width: 100%;
+        max-width: 420px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        padding: 28px 24px;
+        text-align: center;
       }
-      .btn {
+
+      .logo {
+        display: inline-flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 3px;
+        width: 42px;
+        height: 42px;
+        padding: 9px;
+        border-radius: 11px;
+        background: rgba(63, 185, 80, 0.14);
+        border: 1px solid rgba(63, 185, 80, 0.45);
+        margin-bottom: 14px;
+      }
+
+      .logo span {
+        width: 4px;
+        background: var(--accent);
+        border-radius: 2px;
+      }
+      .logo span:nth-child(1) { height: 55%; }
+      .logo span:nth-child(2) { height: 100%; }
+      .logo span:nth-child(3) { height: 70%; }
+
+      h1 {
+        font-size: 22px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+
+      .ver {
         display: inline-block;
-        background: #2ea043;
-        color: #fff;
-        text-decoration: none;
-        font-weight: 600;
-        padding: 12px 22px;
-        border-radius: 6px;
-        margin-right: 12px;
+        margin-top: 6px;
+        font-size: 11px;
+        color: var(--accent);
+        background: rgba(63, 185, 80, 0.12);
+        border: 1px solid rgba(63, 185, 80, 0.3);
+        padding: 2px 8px;
+        border-radius: 999px;
       }
-      .btn:hover { background: #3fb950; }
-      .link { color: #58a6ff; text-decoration: none; }
-      ul { padding-left: 20px; color: #c9d1d9; }
-      li { margin-bottom: 8px; }
+
+      p {
+        margin: 12px 0 22px;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--muted);
+      }
+
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      a.btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 600;
+        padding: 11px 16px;
+        border-radius: 10px;
+        transition: background 0.15s ease, border-color 0.15s ease;
+      }
+
+      .btn-download {
+        background: var(--accent);
+        color: #070a0c;
+      }
+      .btn-download:hover {
+        background: var(--accent-hover);
+      }
+
+      .btn-github {
+        background: transparent;
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .btn-github:hover {
+        background: rgba(255, 255, 255, 0.05);
+        border-color: #384250;
+      }
+
+      .meta {
+        margin-top: 18px;
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+      }
     </style>
   </head>
   <body>
-    <h1>OpenMix</h1>
-    <p class="sub">Fast, free, open-source per-app volume mixer for Windows. No accounts. No bloat. No AI gimmicks.</p>
+    <main class="box">
+      <div class="logo" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </div>
 
-    <div class="cta-box">
-      <a id="dl-btn" class="btn" href="https://github.com/liljohnnydev/openmix/releases">
-        Download for Windows (Pre-release v0.1.1)
-      </a>
-      <a class="link" href="https://github.com/liljohnnydev/openmix">View Source on GitHub →</a>
-      <p id="meta" style="color:#8b949e; font-size:0.85rem; margin-top:12px;">
-        Windows 10 / 11 (64-bit) • MIT License • Auto-updating NSIS installer
-      </p>
-    </div>
+      <h1>OpenMix</h1>
+      <span id="ver-badge" class="ver">v1.0.0</span>
 
-    <h3>Why OpenMix?</h3>
-    <ul>
-      <li><strong>Tiny footprint:</strong> Built with Rust & Windows WASAPI (~8 MB installer).</li>
-      <li><strong>Zero background bloat:</strong> No accounts, no telemetry, no 500 MB driver suites.</li>
-      <li><strong>100% Free & Open Source:</strong> Auditable code, community-driven.</li>
-    </ul>
+      <p>Lightweight, open-source per-app volume mixer &amp; system tray controller for Windows.</p>
+
+      <div class="actions">
+        <a
+          id="download-btn"
+          class="btn btn-download"
+          href="https://github.com/liljohnnydev/openmix/releases/latest"
+        >
+          ⬇ Download for Windows (.exe)
+        </a>
+
+        <a
+          class="btn btn-github"
+          href="https://github.com/liljohnnydev/openmix"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          GitHub Repository ↗
+        </a>
+      </div>
+
+      <div class="meta">
+        <span>Windows 10 / 11 (x64)</span>
+        <span>•</span>
+        <span>~2 MB</span>
+        <span>•</span>
+        <span>MIT License</span>
+      </div>
+    </main>
 
     <script>
-      fetch("./latest.json")
+      fetch("https://api.github.com/repos/liljohnnydev/openmix/releases/latest")
         .then((r) => (r.ok ? r.json() : null))
-        .then((data) => {
-          if (!data) return;
-          const btn = document.getElementById("dl-btn");
-          const ver = data.version || "0.1.1";
-          if (data.version) {
-            btn.textContent = `Download for Windows (v${ver} Pre-release)`;
+        .then((rel) => {
+          if (!rel) return;
+          if (rel.tag_name) {
+            document.getElementById("ver-badge").textContent = rel.tag_name;
           }
-
-          let winUrl = data.platforms?.["windows-x86_64"]?.url;
-          if (winUrl && winUrl.includes("api.github.com/repos/")) {
-            winUrl = `https://github.com/liljohnnydev/openmix/releases/download/v${ver}/OpenMix_${ver}_x64-setup.exe`;
+          const exe = (rel.assets || []).find((a) => a.name.endsWith("-setup.exe") || a.name.endsWith(".exe"));
+          if (exe && exe.browser_download_url) {
+            document.getElementById("download-btn").href = exe.browser_download_url;
           }
-          if (winUrl) btn.href = winUrl;
         })
         .catch(() => {});
     </script>
-   </body>
+  </body>
 </html>
