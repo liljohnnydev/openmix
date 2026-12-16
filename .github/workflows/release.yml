@@ -13,6 +13,10 @@ permissions:
   pages: write
   id-token: write
 
+concurrency:
+  group: "openmix-ci-${{ github.ref }}"
+  cancel-in-progress: false
+
 jobs:
   release:
     if: startsWith(github.ref, 'refs/tags/v')
@@ -37,39 +41,46 @@ jobs:
       - name: Install Frontend Dependencies
         run: npm ci
 
-      - name: Build & Publish Tauri Release
+      - name: Build and Publish Windows Installers
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           tagName: v__VERSION__
           releaseName: "OpenMix v__VERSION__"
-          releaseBody: "Download `OpenMix___VERSION___x64-setup.exe` (recommended) or `.msi` below to install OpenMix for Windows 10/11."
+          releaseBody: "Install OpenMix v__VERSION__ using OpenMix___VERSION___x64-setup.exe or OpenMix___VERSION___x64_en-US.msi. SHA-256 checksums are attached in SHA256SUMS.txt."
           releaseDraft: false
           prerelease: false
 
-  deploy-pages:
+      - name: Attach SHA256SUMS.txt for Binary Verification
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ver = (Get-Content src-tauri/tauri.conf.json | ConvertFrom-Json).version
+          $files = Get-ChildItem -Path src-tauri/target/release/bundle -Recurse -Include *.exe, *.msi
+          $lines = foreach ($f in $files) {
+            $h = (Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$h  $($f.Name)"
+          }
+          $lines | Set-Content -Path SHA256SUMS.txt -Encoding UTF8
+          gh release upload "v$ver" SHA256SUMS.txt --clobber
+
+  build-pages:
     needs: [release]
     if: always() && (github.ref == 'refs/heads/main' || needs.release.result == 'success')
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: Prepare Website Bundle (Non-Failing Asset Sync)
+      - name: Sync Optional Updater Manifest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(jq -r '.version' src-tauri/tauri.conf.json)
-          echo "Syncing website for v${VERSION}..."
-          # Download latest.json for updater if a published release has it; never fail if absent
-          gh release download "v${VERSION}" --pattern "latest.json" --dir website --clobber 2>/dev/null || \
-          gh release download --pattern "latest.json" --dir website --clobber 2>/dev/null || \
-          echo "No latest.json asset yet — skipping optional updater manifest."
+          gh release download "v${VERSION}" --pattern "latest.json" --dir website --clobber 2>/dev/null || true
 
-      - name: Setup Pages
+      - name: Configure Pages
         uses: actions/configure-pages@v5
 
       - name: Upload Pages Artifact
@@ -77,6 +88,13 @@ jobs:
         with:
           path: ./website
 
+  deploy-pages:
+    needs: [build-pages]
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

@@ -3,408 +3,222 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OpenMix v1.0</title>
+    <title>OpenMix</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
-  <body data-theme="obsidian" data-meter="neon" data-mode="flyout">
-    <div id="app-shell" class="app-shell">
-      <!-- Dynamic Background Mod Layer -->
-      <div id="bg-wallpaper" class="bg-wallpaper"></div>
-      <div id="bg-fx" class="bg-fx"></div>
-      <div id="bg-glass" class="bg-glass"></div>
+  <body data-meter="continuous">
+    <div id="app-frame" class="app-frame">
+      <div id="bg-layer" class="bg-layer"></div>
 
-      <!-- Custom Frameless Windows 11 Titlebar -->
       <header class="titlebar" data-tauri-drag-region>
-        <div class="brand-group" data-tauri-drag-region>
-          <div class="brand-orb">
-            <span></span><span></span><span></span>
+        <div class="brand" data-tauri-drag-region>
+          <div class="brand-mark" aria-hidden="true">
+            <span id="orb-b1"></span>
+            <span id="orb-b2"></span>
+            <span id="orb-b3"></span>
           </div>
-          <strong data-tauri-drag-region>OpenMix</strong>
-          <span class="version-pill">v1.0</span>
+          <span class="brand-title" data-tauri-drag-region>OpenMix</span>
+          <span class="brand-ver">1.0.2</span>
         </div>
 
-        <div class="titlebar-actions">
-          <button id="btn-mode-toggle" class="icon-btn" title="Switch Flyout / Full Studio Deck">
-            <span id="mode-icon">⤢</span>
-          </button>
-          <button id="btn-pin" class="icon-btn" title="Pin Always on Top">📌</button>
-          <button id="btn-mods" class="icon-btn accent-glow" title="UI Mods & Custom Backgrounds">🎨</button>
-          <button id="btn-wizard" class="icon-btn" title="Open Cute Setup Utility">✨</button>
-          <button id="btn-settings" class="icon-btn" title="Preferences & Hotkeys">⚙️</button>
-          <div class="win-divider"></div>
-          <button id="btn-min" class="icon-btn win-btn" title="Minimize">─</button>
-          <button id="btn-close" class="icon-btn win-btn close-btn" title="Hide to Tray">✕</button>
+        <div class="titlebar-tools">
+          <button id="btn-pin" class="tool-btn" title="Always on Top" data-icon-slot="pin"></button>
+          <button id="btn-mods" class="tool-btn" title="Mods and Customizations (custommodifs)" data-icon-slot="mods"></button>
+          <button id="btn-settings" class="tool-btn" title="Preferences" data-icon-slot="settings"></button>
+          <button id="btn-github" class="tool-btn" title="GitHub Repository" data-icon-slot="github"></button>
+          <span class="titlebar-sep"></span>
+          <button id="btn-min" class="tool-btn" title="Minimize to Taskbar" data-icon-slot="minimize"></button>
+          <button id="btn-close" class="tool-btn tool-close" title="Close" data-icon-slot="close"></button>
         </div>
       </header>
 
-      <!-- Auto-Update Notification Banner -->
-      <div id="update-banner" class="update-banner hidden">
-        <span id="update-text">OpenMix update ready!</span>
-        <button id="update-btn" class="btn-accent">Install & Relaunch</button>
+      <div id="update-strip" class="update-strip hidden">
+        <span id="update-msg">Update available</span>
+        <button id="btn-install-update" class="action-btn">Install</button>
       </div>
 
-      <!-- Main Workspace (1-Column in Tray Flyout, 2-Column in Studio Mode) -->
-      <div class="workspace">
-        <!-- Studio Sidebar / Top Quick Strip -->
-        <aside class="side-deck">
-          <!-- Hardware Device Switcher Card -->
-          <section class="glass-card device-card">
-            <div class="card-heading">
-              <span>Hardware Routing</span>
-              <button id="btn-refresh" class="mini-chip" title="Rescan WASAPI Sessions">↻ Sync</button>
+      <main class="mixer-body">
+        <section class="panel routing-panel">
+          <div class="routing-grid">
+            <div class="route-cell">
+              <span class="field-label">OUTPUT</span>
+              <div id="dd-output"></div>
             </div>
-
-            <div class="device-row">
-              <label for="select-output">🔊 Output</label>
-              <select id="select-output" class="glass-select"></select>
+            <div class="route-cell">
+              <span class="field-label">INPUT</span>
+              <div id="dd-input"></div>
             </div>
+          </div>
+        </section>
 
-            <div class="device-row">
-              <label for="select-input">🎙️ Input</label>
-              <select id="select-input" class="glass-select"></select>
-            </div>
-          </section>
-
-          <!-- Master Output + Master Microphone Strips -->
-          <section class="glass-card master-deck">
-            <div class="channel-strip master-strip" id="master-strip">
-              <div class="strip-top">
-                <div class="app-ident">
-                  <span class="cat-badge cat-master">🔊</span>
-                  <div>
-                    <div class="app-title">Master Output</div>
-                    <div class="app-sub" id="master-device-label">Default Speakers</div>
-                  </div>
-                </div>
-                <span class="vol-readout" id="master-pct">100%</span>
+        <section class="panel master-panel">
+          <div id="master-row" class="channel-row">
+            <div class="channel-meta">
+              <div class="channel-name-group">
+                <span class="channel-title">Master Output</span>
+                <span id="master-sub" class="channel-sub">Default Output</span>
               </div>
+              <span id="master-val" class="mono-val">100%</span>
+            </div>
+            <div class="channel-controls">
+              <button id="master-mute" class="mute-btn" title="Toggle Master Mute"></button>
+              <div id="master-fader-mount" class="fader-mount"></div>
+            </div>
+          </div>
 
-              <div class="fader-row">
-                <button id="master-mute" class="mute-pill" title="Toggle Master Mute">ON</button>
-                <div class="fader-track-wrap" id="master-fader-wrap">
-                  <div class="vu-meter"><div class="vu-fill" id="master-vu"></div><div class="vu-peak" id="master-peak-dot"></div></div>
-                  <input id="master-slider" type="range" min="0" max="100" value="100" />
-                </div>
+          <div class="row-divider"></div>
+
+          <div id="mic-row" class="channel-row">
+            <div class="channel-meta">
+              <div class="channel-name-group">
+                <span class="channel-title">Microphone</span>
+                <span id="mic-sub" class="channel-sub">Default Input</span>
               </div>
+              <span id="mic-val" class="mono-val">100%</span>
             </div>
-
-            <div class="strip-separator"></div>
-
-            <div class="channel-strip mic-strip" id="mic-strip">
-              <div class="strip-top">
-                <div class="app-ident">
-                  <span class="cat-badge cat-comms">🎙️</span>
-                  <div>
-                    <div class="app-title">Microphone</div>
-                    <div class="app-sub" id="mic-device-label">Default Input</div>
-                  </div>
-                </div>
-                <span class="vol-readout" id="mic-pct">100%</span>
-              </div>
-
-              <div class="fader-row">
-                <button id="mic-mute" class="mute-pill" title="Toggle Microphone Mute">LIVE</button>
-                <div class="fader-track-wrap" id="mic-fader-wrap">
-                  <div class="vu-meter"><div class="vu-fill" id="mic-vu"></div><div class="vu-peak" id="mic-peak-dot"></div></div>
-                  <input id="mic-slider" type="range" min="0" max="100" value="100" />
-                </div>
-              </div>
+            <div class="channel-controls">
+              <button id="mic-mute" class="mute-btn" title="Toggle Microphone Mute"></button>
+              <div id="mic-fader-mount" class="fader-mount"></div>
             </div>
-          </section>
+          </div>
+        </section>
 
-          <!-- Mixing Presets & Auto-Duck Panel -->
-          <section class="glass-card presets-card">
-            <div class="card-heading">
-              <span>Mix Snapshots & Solo</span>
-              <button id="btn-save-preset" class="mini-chip">+ Save Mix</button>
-            </div>
-            <div id="presets-bar" class="presets-bar"></div>
-            <div id="solo-banner" class="solo-banner hidden">
-              <span>🎯 Solo / Auto-Duck Active</span>
-              <button id="btn-clear-solo" class="mini-chip danger-chip">Restore All</button>
-            </div>
-          </section>
-        </aside>
+        <div class="apps-toolbar">
+          <div class="apps-heading">
+            <span class="section-tag">APPLICATIONS</span>
+            <span id="apps-count" class="count-tag">0</span>
+          </div>
+          <div class="apps-actions">
+            <input id="search-input" class="search-field" type="text" placeholder="Filter..." spellcheck="false" />
+            <div id="seg-session-filter"></div>
+            <button id="btn-refresh" class="tool-btn small-tool" title="Rescan Audio Sessions" data-icon-slot="refresh"></button>
+          </div>
+        </div>
 
-        <!-- Per-App Mixer Console -->
-        <main class="mixer-main">
-          <div class="toolbar-row">
-            <div class="search-box">
-              <span>🔍</span>
-              <input id="search-apps" type="text" placeholder="Filter apps (Spotify, Discord, Chrome...)" />
-            </div>
-            <button id="btn-toggle-inactive" class="filter-chip" title="Show or hide silent background sessions">
-              Active Only
+        <section id="apps-container" class="apps-container"></section>
+      </main>
+
+      <aside id="drawer-mods" class="drawer hidden">
+        <div class="drawer-head">
+          <div>
+            <div class="drawer-title">Mods &amp; Customizations</div>
+            <div id="mods-dir-label" class="drawer-sub">custommodifs/</div>
+          </div>
+          <div class="drawer-head-btns">
+            <button id="btn-open-mods-dir" class="ghost-btn" title="Open custommodifs in Explorer">
+              <span data-icon-slot="folder"></span>
+              <span>Folder</span>
             </button>
+            <button id="btn-rescan-mods" class="ghost-btn">Rescan</button>
+            <button class="tool-btn" data-close-drawer="drawer-mods" data-icon-slot="close"></button>
           </div>
+        </div>
 
-          <div class="section-caption">
-            <span id="apps-count-label">0 Active Channels</span>
-            <span class="hint-caption">Scroll wheel ±2% • Middle-click mute • [S] Solo duck</span>
+        <div class="drawer-content">
+          <div class="block-label">INSTALLED MOD PACKS (custommodifs)</div>
+          <div id="mods-list" class="mods-list"></div>
+
+          <div class="block-label">IMPORT MOD FOLDER</div>
+          <div class="inline-form">
+            <input id="inp-import-mod" class="text-field" type="text" placeholder="Mod folder name or full path..." spellcheck="false" />
+            <button id="btn-import-mod" class="action-btn">Import</button>
           </div>
+          <div id="mod-import-status" class="status-note hidden"></div>
 
-          <section id="apps-list" class="apps-list"></section>
-        </main>
-      </div>
-
-      <!-- ========================================================= -->
-      <!-- MODAL 1: UI MODS & CUSTOM WALLPAPER STUDIO                -->
-      <!-- ========================================================= -->
-      <div id="modal-mods" class="modal-backdrop hidden">
-        <div class="modal-panel">
-          <div class="modal-header">
-            <div>
-              <h3>🎨 UI Mods & Background Studio</h3>
-              <p class="modal-sub">Live themes, animated shaders, custom GIF/image wallpapers & meter styles</p>
-            </div>
-            <button class="icon-btn modal-close" data-close="modal-mods">✕</button>
-          </div>
-
-          <div class="modal-body">
-            <div class="mod-label">Background Mod Preset</div>
-            <div class="theme-grid" id="theme-grid">
-              <button class="theme-tile" data-theme-pick="obsidian">
-                <span class="swatch sw-obsidian"></span>
-                <strong>Obsidian Mica</strong>
-                <small>Win11 Dark Studio</small>
-              </button>
-              <button class="theme-tile" data-theme-pick="cyber">
-                <span class="swatch sw-cyber"></span>
-                <strong>Cyber Synth</strong>
-                <small>Animated Neon Grid</small>
-              </button>
-              <button class="theme-tile" data-theme-pick="sakura">
-                <span class="swatch sw-sakura"></span>
-                <strong>Sakura Lo-Fi</strong>
-                <small>Cozy Floating Petals</small>
-              </button>
-              <button class="theme-tile" data-theme-pick="aurora">
-                <span class="swatch sw-aurora"></span>
-                <strong>Aurora Mesh</strong>
-                <small>Fluid Northern Glow</small>
-              </button>
-              <button class="theme-tile" data-theme-pick="matrix">
-                <span class="swatch sw-matrix"></span>
-                <strong>Matrix CRT</strong>
-                <small>Phosphor Scanlines</small>
-              </button>
-              <button class="theme-tile" data-theme-pick="custom">
-                <span class="swatch sw-custom">🖼️</span>
-                <strong>Custom BG</strong>
-                <small>Image or GIF File</small>
-              </button>
+          <div class="block-label">LIVE TUNING &amp; CUSTOM PICKERS</div>
+          <div class="tuner-card">
+            <div class="tuner-row">
+              <span class="tuner-label">Accent Color</span>
+              <div id="custom-color-mount"></div>
             </div>
 
-            <div class="custom-bg-box" id="custom-bg-controls">
-              <div class="mod-label">Custom Wallpaper Image / Animated GIF</div>
-              <div class="bg-upload-row">
-                <input id="input-bg-url" type="text" class="glass-input" placeholder="Paste image/GIF URL or upload file ->" />
-                <label class="btn-accent file-label">
-                  Upload
-                  <input id="input-bg-file" type="file" accept="image/*" hidden />
-                </label>
-                <button id="btn-clear-bg" class="mini-chip">Clear</button>
-              </div>
+            <div class="tuner-row">
+              <span class="tuner-label">Meter Mode</span>
+              <div id="seg-meter-style"></div>
             </div>
 
-            <div class="sliders-grid">
-              <div class="mod-control">
-                <div class="mod-row-top"><span>Frosted Glass Blur</span><span id="lbl-blur">16px</span></div>
-                <input id="mod-blur" type="range" min="0" max="32" value="16" />
+            <div class="tuner-row">
+              <div class="tuner-split">
+                <span class="tuner-label">Surface Opacity</span>
+                <span id="val-opacity" class="mono-val">96%</span>
               </div>
-              <div class="mod-control">
-                <div class="mod-row-top"><span>Card Glass Opacity</span><span id="lbl-opacity">76%</span></div>
-                <input id="mod-opacity" type="range" min="35" max="96" value="76" />
-              </div>
-              <div class="mod-control">
-                <div class="mod-row-top"><span>Wallpaper Brightness</span><span id="lbl-dim">45%</span></div>
-                <input id="mod-dim" type="range" min="10" max="100" value="45" />
-              </div>
-              <div class="mod-control">
-                <div class="mod-row-top"><span>Accent Color</span><span id="lbl-accent">#3fb950</span></div>
-                <input id="mod-accent" type="color" value="#3fb950" class="color-picker" />
-              </div>
+              <div id="scrub-opacity"></div>
             </div>
 
-            <div class="mod-label">VU Peak Meter Visual Style</div>
-            <div class="pill-group" id="meter-style-group">
-              <button class="choice-pill active" data-meter-pick="neon">Smooth Neon Glow</button>
-              <button class="choice-pill" data-meter-pick="led">16-Segment Studio LED</button>
-              <button class="choice-pill" data-meter-pick="minimal">Minimal Ribbon</button>
+            <div class="tuner-row">
+              <div class="tuner-split">
+                <span class="tuner-label">Corner Radius</span>
+                <span id="val-radius" class="mono-val">6px</span>
+              </div>
+              <div id="scrub-radius"></div>
             </div>
 
-            <div class="mod-io-row">
-              <button id="btn-export-mod" class="mini-chip">⬇ Export Theme JSON</button>
-              <label class="mini-chip file-label">
-                ⬆ Import Theme JSON
-                <input id="input-import-mod" type="file" accept="application/json" hidden />
-              </label>
-              <button id="btn-reset-mod" class="mini-chip danger-chip">Reset Default</button>
+            <div class="save-mod-bar">
+              <input id="inp-save-mod-name" class="text-field" type="text" placeholder="Save tweaks as new mod folder..." spellcheck="false" />
+              <button id="btn-save-mod" class="ghost-btn">Save Mod</button>
             </div>
           </div>
         </div>
-      </div>
+      </aside>
 
-      <!-- ========================================================= -->
-      <!-- MODAL 2: PREFERENCES & GLOBAL HOTKEYS                     -->
-      <!-- ========================================================= -->
-      <div id="modal-settings" class="modal-backdrop hidden">
-        <div class="modal-panel">
-          <div class="modal-header">
-            <div>
-              <h3>⚙️ System Tray & Behavior</h3>
-              <p class="modal-sub">Configure Windows startup, tray flyout behavior, ducking & hotkeys</p>
-            </div>
-            <button class="icon-btn modal-close" data-close="modal-settings">✕</button>
+      <aside id="drawer-settings" class="drawer hidden">
+        <div class="drawer-head">
+          <div>
+            <div class="drawer-title">Preferences</div>
+            <div class="drawer-sub">Taskbar lifecycle, startup, and global shortcut</div>
           </div>
-
-          <div class="modal-body settings-list">
-            <label class="toggle-row">
-              <div>
-                <strong>Launch OpenMix at Windows Login</strong>
-                <small>Starts silently in your Windows 11 system tray</small>
-              </div>
-              <input id="chk-autostart" type="checkbox" />
-            </label>
-
-            <label class="toggle-row">
-              <div>
-                <strong>Auto-Hide Tray Flyout on Click-Away</strong>
-                <small>Collapses back into the tray when clicking outside (Flyout Mode)</small>
-              </div>
-              <input id="chk-autohide" type="checkbox" />
-            </label>
-
-            <label class="toggle-row">
-              <div>
-                <strong>Close Button (✕) Hides to System Tray</strong>
-                <small>Keeps global hotkeys and solo ducking running in background</small>
-              </div>
-              <input id="chk-closetotray" type="checkbox" checked />
-            </label>
-
-            <div class="setting-block">
-              <div class="mod-row-top">
-                <strong>Solo Auto-Duck Background Level</strong>
-                <span id="lbl-duck">15%</span>
-              </div>
-              <small>Volume level applied to background apps when you click [S] Solo on a channel</small>
-              <input id="rng-duck" type="range" min="0" max="50" value="15" />
-            </div>
-
-            <div class="setting-block">
-              <strong>Global Toggle Shortcut</strong>
-              <small>Summon or hide OpenMix from anywhere (even inside fullscreen games)</small>
-              <div class="hotkey-row">
-                <select id="sel-hotkey" class="glass-select">
-                  <option value="Alt+Shift+M">Alt + Shift + M (Default)</option>
-                  <option value="Alt+M">Alt + M</option>
-                  <option value="Ctrl+Shift+M">Ctrl + Shift + M</option>
-                  <option value="Ctrl+Alt+V">Ctrl + Alt + V</option>
-                  <option value="None">Disabled</option>
-                </select>
-                <span id="hotkey-status" class="status-tag">Active</span>
-              </div>
-            </div>
-
-            <div class="danger-zone">
-              <button id="btn-quit-app" class="btn-danger-full">Quit OpenMix Completely</button>
-            </div>
-          </div>
+          <button class="tool-btn" data-close-drawer="drawer-settings" data-icon-slot="close"></button>
         </div>
-      </div>
 
-      <!-- ========================================================= -->
-      <!-- MODAL 3: CUTE FIRST-RUN INTERACTIVE SETUP UTILITY         -->
-      <!-- ========================================================= -->
-      <div id="modal-wizard" class="modal-backdrop hidden">
-        <div class="modal-panel wizard-panel">
-          <!-- Cute Audio-Reactive Mascot "Mixie" -->
-          <div class="mixie-stage">
-            <div class="mixie-bot" id="mixie-bot">
-              <div class="mixie-antenna"></div>
-              <div class="mixie-face">
-                <div class="mixie-eyes">
-                  <span class="eye"></span>
-                  <span class="eye"></span>
+        <div class="drawer-content">
+          <div class="pref-card">
+            <div class="pref-block">
+              <div class="pref-title">Close Button Behavior</div>
+              <div class="pref-desc">Keep in Taskbar minimizes OpenMix so it always remains accessible on your Windows Taskbar.</div>
+              <div id="seg-close-mode" class="mt-8"></div>
+            </div>
+
+            <div class="row-divider"></div>
+
+            <div class="pref-line">
+              <div>
+                <div class="pref-title">Launch at Windows Startup</div>
+                <div class="pref-desc">Starts OpenMix minimized in your taskbar on login</div>
+              </div>
+              <div id="tog-autostart"></div>
+            </div>
+
+            <div class="row-divider"></div>
+
+            <div class="pref-line">
+              <div>
+                <div class="pref-title">Always on Top</div>
+                <div class="pref-desc">Keep mixer floating above other desktop windows</div>
+              </div>
+              <div id="tog-pin"></div>
+            </div>
+
+            <div class="row-divider"></div>
+
+            <div class="pref-block">
+              <div class="pref-split">
+                <div>
+                  <div class="pref-title">Global Toggle Shortcut</div>
+                  <div class="pref-desc">Click recorder to bind a new key combination</div>
                 </div>
-                <div class="mixie-eq" id="mixie-eq">
-                  <i></i><i></i><i></i><i></i><i></i>
-                </div>
+                <button id="btn-record-hotkey" class="hotkey-btn">Alt+Shift+M</button>
               </div>
             </div>
-            <div class="mixie-bubble" id="mixie-speech">
-              Hi! I'm <strong>Mixie</strong>! Let's customize your Windows 11 audio console in 20 seconds! 🎧
-            </div>
           </div>
 
-          <!-- Wizard Steps -->
-          <div class="wizard-step" data-step="1">
-            <h4>Step 1 of 3 — Pick Your Look & Vibe</h4>
-            <p class="modal-sub">Click any style below to preview it live right now:</p>
-            <div class="wizard-themes">
-              <button class="wiz-card" data-wiz-theme="obsidian">🌑 Obsidian Mica</button>
-              <button class="wiz-card" data-wiz-theme="cyber">⚡ Cyber Synth</button>
-              <button class="wiz-card" data-wiz-theme="sakura">🌸 Sakura Lo-Fi</button>
-              <button class="wiz-card" data-wiz-theme="aurora">🌌 Aurora Mesh</button>
-            </div>
-          </div>
-
-          <div class="wizard-step hidden" data-step="2">
-            <h4>Step 2 of 3 — Choose Your Default Layout</h4>
-            <div class="wizard-modes">
-              <button class="wiz-mode-card active" data-wiz-mode="flyout">
-                <strong>🗂️ System Tray Flyout</strong>
-                <small>Compact popup above your taskbar clock—fast like Windows Quick Settings.</small>
-              </button>
-              <button class="wiz-mode-card" data-wiz-mode="studio">
-                <strong>🎛️ Full Studio Console</strong>
-                <small>Wide 2-column mixer deck with hardware routing & live snapshot sidebar.</small>
-              </button>
-            </div>
-
-            <label class="toggle-row compact-toggle">
-              <span>🚀 Start OpenMix automatically with Windows</span>
-              <input id="wiz-autostart" type="checkbox" />
-            </label>
-            <label class="toggle-row compact-toggle">
-              <span>✨ Auto-hide Tray Flyout when clicking outside</span>
-              <input id="wiz-autohide" type="checkbox" checked />
-            </label>
-          </div>
-
-          <div class="wizard-step hidden" data-step="3">
-            <h4>Step 3 of 3 — Live Sound Check & Shortcut</h4>
-            <p class="modal-sub">Play any song or speak into your mic to see Mixie & your live 30 FPS VU meters react!</p>
-            <div class="soundcheck-box">
-              <div class="sc-row">
-                <span>🔊 System Audio</span>
-                <div class="vu-meter"><div class="vu-fill" id="wiz-master-vu"></div></div>
-              </div>
-              <div class="sc-row">
-                <span>🎙️ Microphone</span>
-                <div class="vu-meter"><div class="vu-fill" id="wiz-mic-vu"></div></div>
-              </div>
-            </div>
-            <div class="sc-tips">
-              <span>⌨️ Summon Shortcut: <strong>Alt + Shift + M</strong></span>
-              <span>🖱️ Hover any slider & scroll wheel for <strong>±2%</strong></span>
-            </div>
-          </div>
-
-          <div class="wizard-footer">
-            <div class="step-dots" id="wiz-dots">
-              <span class="dot active"></span><span class="dot"></span><span class="dot"></span>
-            </div>
-            <div class="wiz-btns">
-              <button id="wiz-back" class="mini-chip hidden">← Back</button>
-              <button id="wiz-next" class="btn-accent">Next Step →</button>
-            </div>
+          <div class="pref-footer">
+            <button id="btn-quit" class="danger-btn">Quit OpenMix Completely</button>
           </div>
         </div>
-      </div>
+      </aside>
     </div>
 
+    <style id="custom-mod-css"></style>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

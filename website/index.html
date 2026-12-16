@@ -3,24 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OpenMix — Per-App Audio Mixer for Windows</title>
+    <title>OpenMix - Per-App Audio Mixer for Windows</title>
     <style>
       :root {
-        --bg: #0b0d10;
-        --card: #12161b;
-        --border: #232a34;
-        --text: #f0f3f6;
-        --muted: #8b949e;
-        --accent: #3fb950;
-        --accent-hover: #4ac95d;
+        --bg: #0c0e11;
+        --surface: #14171c;
+        --border: #252b34;
+        --text: #eceff4;
+        --muted: #808997;
+        --accent: #38c172;
       }
-
-      * {
-        box-sizing: border-box;
-        margin: 0;
-        padding: 0;
-      }
-
+      * { box-sizing: border-box; margin: 0; padding: 0; }
       body {
         min-height: 100vh;
         display: flex;
@@ -28,149 +21,122 @@
         justify-content: center;
         background: var(--bg);
         color: var(--text);
-        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        font-family: "Inter", "Segoe UI", system-ui, sans-serif;
         padding: 20px;
       }
-
-      .box {
+      .card {
         width: 100%;
-        max-width: 420px;
-        background: var(--card);
+        max-width: 400px;
+        background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 16px;
+        border-radius: 8px;
         padding: 28px 24px;
-        text-align: center;
       }
-
-      .logo {
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 14px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .mark {
+        width: 26px;
+        height: 26px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
         display: inline-flex;
         align-items: flex-end;
         justify-content: center;
-        gap: 3px;
-        width: 42px;
-        height: 42px;
-        padding: 9px;
-        border-radius: 11px;
-        background: rgba(63, 185, 80, 0.14);
-        border: 1px solid rgba(63, 185, 80, 0.45);
-        margin-bottom: 14px;
+        gap: 2.5px;
+        padding: 5px;
+        background: var(--bg);
       }
-
-      .logo span {
-        width: 4px;
-        background: var(--accent);
-        border-radius: 2px;
-      }
-      .logo span:nth-child(1) { height: 55%; }
-      .logo span:nth-child(2) { height: 100%; }
-      .logo span:nth-child(3) { height: 70%; }
-
-      h1 {
-        font-size: 22px;
-        font-weight: 700;
-        letter-spacing: -0.02em;
-      }
-
+      .mark span { width: 3px; background: var(--accent); }
+      .mark span:nth-child(1) { height: 50%; }
+      .mark span:nth-child(2) { height: 100%; }
+      .mark span:nth-child(3) { height: 70%; }
+      h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
       .ver {
-        display: inline-block;
-        margin-top: 6px;
+        font-family: "Cascadia Mono", Consolas, monospace;
         font-size: 11px;
         color: var(--accent);
-        background: rgba(63, 185, 80, 0.12);
-        border: 1px solid rgba(63, 185, 80, 0.3);
-        padding: 2px 8px;
-        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+        padding: 2px 7px;
+        border-radius: 4px;
       }
-
       p {
-        margin: 12px 0 22px;
-        font-size: 14px;
-        line-height: 1.5;
+        font-size: 13.5px;
+        line-height: 1.55;
         color: var(--muted);
+        margin-bottom: 20px;
       }
-
-      .actions {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-      }
-
+      .btns { display: flex; flex-direction: column; gap: 8px; }
       a.btn {
+        height: 38px;
+        border-radius: 6px;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        text-decoration: none;
-        font-size: 14px;
-        font-weight: 600;
-        padding: 11px 16px;
-        border-radius: 10px;
-        transition: background 0.15s ease, border-color 0.15s ease;
+        transition: filter 0.12s ease, border-color 0.12s ease;
       }
-
-      .btn-download {
+      a.btn svg { width: 15px; height: 15px; }
+      .btn-primary {
         background: var(--accent);
-        color: #070a0c;
+        color: #080a0c;
       }
-      .btn-download:hover {
-        background: var(--accent-hover);
-      }
-
-      .btn-github {
-        background: transparent;
+      .btn-primary:hover { filter: brightness(1.07); }
+      .btn-secondary {
+        background: var(--bg);
         color: var(--text);
         border: 1px solid var(--border);
       }
-      .btn-github:hover {
-        background: rgba(255, 255, 255, 0.05);
-        border-color: #384250;
-      }
-
-      .meta {
+      .btn-secondary:hover { border-color: var(--muted); }
+      .spec {
         margin-top: 18px;
-        font-size: 12px;
-        color: var(--muted);
+        padding-top: 14px;
+        border-top: 1px solid var(--border);
         display: flex;
-        justify-content: center;
-        gap: 10px;
+        justify-content: space-between;
+        font-family: "Cascadia Mono", Consolas, monospace;
+        font-size: 11px;
+        color: var(--muted);
       }
     </style>
   </head>
   <body>
-    <main class="box">
-      <div class="logo" aria-hidden="true">
-        <span></span><span></span><span></span>
+    <main class="card">
+      <div class="top">
+        <div class="brand">
+          <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+          <h1>OpenMix</h1>
+        </div>
+        <span id="ver-tag" class="ver">v1.0.2</span>
       </div>
 
-      <h1>OpenMix</h1>
-      <span id="ver-badge" class="ver">v1.0.0</span>
+      <p>Native per-application volume mixer, audio endpoint switcher, and moddable desktop utility for Windows 10 and 11.</p>
 
-      <p>Lightweight, open-source per-app volume mixer &amp; system tray controller for Windows.</p>
-
-      <div class="actions">
-        <a
-          id="download-btn"
-          class="btn btn-download"
-          href="https://github.com/liljohnnydev/openmix/releases/latest"
-        >
-          ⬇ Download for Windows (.exe)
+      <div class="btns">
+        <a id="dl-btn" class="btn btn-primary" href="https://github.com/liljohnnydev/openmix/releases/latest">
+          <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.5V10.5M8 10.5L4.8 7.3M8 10.5L11.2 7.3M3 13H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Download Installer (x64)</span>
         </a>
-
-        <a
-          class="btn btn-github"
-          href="https://github.com/liljohnnydev/openmix"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          GitHub Repository ↗
+        <a class="btn btn-secondary" href="https://github.com/liljohnnydev/openmix" target="_blank" rel="noopener noreferrer">
+          <span>GitHub Repository</span>
         </a>
       </div>
 
-      <div class="meta">
-        <span>Windows 10 / 11 (x64)</span>
-        <span>•</span>
-        <span>~2 MB</span>
-        <span>•</span>
+      <div class="spec">
+        <span>Windows 10 / 11</span>
+        <span>Rust + WASAPI</span>
         <span>MIT License</span>
       </div>
     </main>
@@ -180,12 +146,10 @@
         .then((r) => (r.ok ? r.json() : null))
         .then((rel) => {
           if (!rel) return;
-          if (rel.tag_name) {
-            document.getElementById("ver-badge").textContent = rel.tag_name;
-          }
-          const exe = (rel.assets || []).find((a) => a.name.endsWith("-setup.exe") || a.name.endsWith(".exe"));
+          if (rel.tag_name) document.getElementById("ver-tag").textContent = rel.tag_name;
+          const exe = (rel.assets || []).find((a) => a.name.endsWith("-setup.exe") || a.name.endsWith(".msi"));
           if (exe && exe.browser_download_url) {
-            document.getElementById("download-btn").href = exe.browser_download_url;
+            document.getElementById("dl-btn").href = exe.browser_download_url;
           }
         })
         .catch(() => {});

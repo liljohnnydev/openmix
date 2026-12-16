@@ -1,0 +1,24 @@
+{
+  "name": "Studio Carbon",
+  "author": "OpenMix",
+  "version": "1.0.2",
+  "description": "Precision matte carbon mixer with crisp hairline borders and emerald signal meters.",
+  "meter_style": "continuous",
+  "variables": {
+    "bg": "#0e1013",
+    "surface": "#15181d",
+    "surface_alt": "#1b2027",
+    "border": "#262c35",
+    "text": "#eceff4",
+    "muted": "#7f8896",
+    "accent": "#38c172",
+    "danger": "#e05252",
+    "meter_low": "#38c172",
+    "meter_high": "#e05252",
+    "radius": "6px",
+    "card_opacity": "0.96",
+    "fader_height": "6px",
+    "cap_width": "10px",
+    "cap_height": "18px"
+  }
+}

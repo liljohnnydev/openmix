@@ -1,0 +1,25 @@
+{
+  "name": "Amber Rack 19",
+  "author": "OpenMix",
+  "version": "1.0.2",
+  "description": "Warm analog broadcast console with 20-segment phosphor meters and custom squared hardware icons.",
+  "meter_style": "segmented",
+  "background": "background.svg",
+  "variables": {
+    "bg": "#12100d",
+    "surface": "#1b1713",
+    "surface_alt": "#241f19",
+    "border": "#362e24",
+    "text": "#f3ede2",
+    "muted": "#9c8f7d",
+    "accent": "#e59a2e",
+    "danger": "#d94e45",
+    "meter_low": "#e59a2e",
+    "meter_high": "#ff5733",
+    "radius": "3px",
+    "card_opacity": "0.93",
+    "fader_height": "8px",
+    "cap_width": "12px",
+    "cap_height": "20px"
+  }
+}

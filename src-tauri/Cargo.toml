@@ -1,9 +1,11 @@
 [package]
 name = "openmix"
-version = "1.0.0"
-description = "Open-source Windows 11 per-app audio mixer, device router & tray flyout"
+version = "1.0.2"
+description = "Native Windows per-app audio mixer, endpoint router, and customizable tray utility"
 authors = ["liljohnnydev"]
 license = "MIT"
+repository = "https://github.com/liljohnnydev/openmix"
+homepage = "https://liljohnnydev.github.io/openmix"
 edition = "2021"
 
 [lib]
@@ -38,9 +40,10 @@ windows = { version = "0.62", features = [
   "Win32_Devices_FunctionDiscovery",
 ] }
 
+# Standard unstripped release profile avoids ML heuristic false-positives caused
+# by stripped/size-packed unsigned Rust executables while keeping fast performance.
 [profile.release]
-panic = "abort"
-codegen-units = 1
-lto = true
-opt-level = "s"
-strip = true
+opt-level = 2
+lto = false
+codegen-units = 16
+strip = false

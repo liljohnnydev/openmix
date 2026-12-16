@@ -1,4 +1,4 @@
-﻿use serde::Serialize;
+use serde::Serialize;
 use std::collections::HashMap;
 
 #[derive(Serialize, Clone)]
@@ -6,14 +6,13 @@ pub struct AudioDevice {
     pub id: String,
     pub name: String,
     pub is_default: bool,
-    pub kind: String, // "output" | "input"
+    pub kind: String,
 }
 
 #[derive(Serialize, Clone)]
 pub struct AudioApp {
     pub key: String,
     pub pids: Vec<u32>,
-    pub primary_pid: u32,
     pub name: String,
     pub exe_name: String,
     pub category: String,
@@ -51,7 +50,7 @@ mod win_audio {
     use std::collections::HashMap;
     use std::ffi::c_void;
     use std::path::Path;
-    use windows::core::{Interface, GUID, HRESULT, IUnknown, PWSTR};
+    use windows::core::{Interface, GUID, HRESULT, IUnknown, PCWSTR, PWSTR};
     use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
     use windows::Win32::Foundation::CloseHandle;
     use windows::Win32::Media::Audio::Endpoints::{
@@ -59,8 +58,9 @@ mod win_audio {
     };
     use windows::Win32::Media::Audio::{
         eCapture, eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive,
-        AudioSessionStateExpired, EDataFlow, IAudioSessionControl2, IAudioSessionManager2,
-        IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, DEVICE_STATE_ACTIVE,
+        AudioSessionStateExpired, EDataFlow, ERole, IAudioSessionControl2,
+        IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume,
+        DEVICE_STATE_ACTIVE,
     };
     use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
     use windows::Win32::System::Com::{
@@ -77,19 +77,35 @@ mod win_audio {
         GUID::from_u128(0xbcde0395_e52f_467c_8e3d_c4579291692e);
     const CLSID_POLICY_CONFIG_CLIENT: GUID =
         GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
-    const IID_IPOLICY_CONFIG: GUID =
+    const IID_IPOLICY_CONFIG_WIN10: GUID =
         GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
+    const IID_IPOLICY_CONFIG_VISTA: GUID =
+        GUID::from_u128(0x568b9108_44bf_40b4_9006_86afe5b5a620);
 
-    struct ComGuard(bool);
+    #[repr(C)]
+    struct IPolicyConfigVtbl {
+        query_interface:
+            unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> HRESULT,
+        add_ref: unsafe extern "system" fn(*mut c_void) -> u32,
+        release: unsafe extern "system" fn(*mut c_void) -> u32,
+        reserved_slots: [*const c_void; 10],
+        set_default_endpoint: unsafe extern "system" fn(*mut c_void, PCWSTR, ERole) -> HRESULT,
+    }
 
-    impl ComGuard {
-        unsafe fn init() -> Self {
-            let hr = CoInitializeEx(None, COINIT_MULTITHREADED);
-            Self(hr.is_ok())
+    #[repr(C)]
+    struct IPolicyConfigComObject {
+        vtbl: *const IPolicyConfigVtbl,
+    }
+
+    struct ComScope(bool);
+
+    impl ComScope {
+        unsafe fn enter() -> Self {
+            Self(CoInitializeEx(None, COINIT_MULTITHREADED).is_ok())
         }
     }
 
-    impl Drop for ComGuard {
+    impl Drop for ComScope {
         fn drop(&mut self) {
             if self.0 {
                 unsafe { CoUninitialize() };
@@ -97,26 +113,25 @@ mod win_audio {
         }
     }
 
-    unsafe fn pwstr_to_string_and_free(p: PWSTR) -> String {
-        if p.0.is_null() {
+    unsafe fn take_pwstr(ptr: PWSTR) -> String {
+        if ptr.0.is_null() {
             return String::new();
         }
         let mut len = 0usize;
-        while *p.0.add(len) != 0 {
+        while *ptr.0.add(len) != 0 {
             len += 1;
         }
-        let slice = std::slice::from_raw_parts(p.0, len);
-        let text = String::from_utf16_lossy(slice);
-        CoTaskMemFree(Some(p.0 as *const c_void));
+        let text = String::from_utf16_lossy(std::slice::from_raw_parts(ptr.0, len));
+        CoTaskMemFree(Some(ptr.0 as *const c_void));
         text
     }
 
-    unsafe fn enumerator() -> Result<IMMDeviceEnumerator, String> {
+    unsafe fn create_enumerator() -> Result<IMMDeviceEnumerator, String> {
         CoCreateInstance(&CLSID_MMDEVICE_ENUMERATOR, None, CLSCTX_ALL)
             .map_err(|e| e.to_string())
     }
 
-    unsafe fn default_device(
+    unsafe fn get_default_endpoint(
         enum_ref: &IMMDeviceEnumerator,
         flow: EDataFlow,
     ) -> Result<IMMDevice, String> {
@@ -126,85 +141,79 @@ mod win_audio {
             .map_err(|e| e.to_string())
     }
 
-    unsafe fn device_id_string(device: &IMMDevice) -> String {
-        device
-            .GetId()
-            .map(|p| pwstr_to_string_and_free(p))
-            .unwrap_or_default()
+    unsafe fn endpoint_id(device: &IMMDevice) -> String {
+        device.GetId().map(|p| take_pwstr(p)).unwrap_or_default()
     }
 
-    unsafe fn device_friendly_name(device: &IMMDevice) -> String {
+    unsafe fn endpoint_name(device: &IMMDevice) -> String {
         if let Ok(store) = device.OpenPropertyStore(STGM_READ) {
             let store: IPropertyStore = store;
             if let Ok(prop) = store.GetValue(&PKEY_Device_FriendlyName) {
                 if let Ok(pw) = PropVariantToStringAlloc(&prop) {
-                    let s = pwstr_to_string_and_free(pw);
-                    if !s.trim().is_empty() {
-                        return s;
+                    let label = take_pwstr(pw);
+                    if !label.trim().is_empty() {
+                        return label;
                     }
                 }
             }
         }
-        "Audio Device".to_string()
+        "Audio Endpoint".to_string()
     }
 
-    unsafe fn list_devices(
+    unsafe fn collect_devices(
         enum_ref: &IMMDeviceEnumerator,
         flow: EDataFlow,
-        kind_label: &str,
+        kind: &str,
     ) -> Vec<AudioDevice> {
-        let default_id = default_device(enum_ref, flow)
-            .map(|d| device_id_string(&d))
+        let default_id = get_default_endpoint(enum_ref, flow)
+            .map(|d| endpoint_id(&d))
             .unwrap_or_default();
 
-        let mut out = Vec::new();
-        let Ok(collection) = enum_ref.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE) else {
-            return out;
+        let mut list = Vec::new();
+        let Ok(col) = enum_ref.EnumAudioEndpoints(flow, DEVICE_STATE_ACTIVE) else {
+            return list;
         };
-        let count = collection.GetCount().unwrap_or(0);
-        for i in 0..count {
-            let Ok(dev) = collection.Item(i) else { continue };
-            let id = device_id_string(&dev);
+        let total = col.GetCount().unwrap_or(0);
+        for idx in 0..total {
+            let Ok(dev) = col.Item(idx) else { continue };
+            let id = endpoint_id(&dev);
             if id.is_empty() {
                 continue;
             }
-            let name = device_friendly_name(&dev);
-            out.push(AudioDevice {
+            list.push(AudioDevice {
                 is_default: id == default_id,
                 id,
-                name,
-                kind: kind_label.to_string(),
+                name: endpoint_name(&dev),
+                kind: kind.to_string(),
             });
         }
-        out
+        list
     }
 
-    fn prettify_app_metadata(stem: &str, display_hint: &str) -> (String, String) {
-        let lower = stem.to_lowercase();
-        let (known_name, category) = match lower.as_str() {
+    fn classify_process(stem: &str, display_hint: &str) -> (String, String) {
+        let low = stem.to_lowercase();
+        let (known, cat) = match low.as_str() {
             "system_sounds" => ("System Sounds", "system"),
             "chrome" => ("Google Chrome", "browser"),
             "msedge" | "msedgewebview2" => ("Microsoft Edge", "browser"),
             "firefox" => ("Mozilla Firefox", "browser"),
-            "brave" => ("Brave Browser", "browser"),
+            "brave" => ("Brave", "browser"),
             "opera" => ("Opera", "browser"),
             "vivaldi" => ("Vivaldi", "browser"),
             "zen" => ("Zen Browser", "browser"),
             "spotify" => ("Spotify", "music"),
-            "itunes" | "applemusic" => ("Apple Music", "music"),
+            "applemusic" | "itunes" => ("Apple Music", "music"),
             "tidal" => ("TIDAL", "music"),
             "foobar2000" => ("foobar2000", "music"),
-            "vlc" => ("VLC Media Player", "music"),
-            "mpv" => ("mpv Player", "music"),
+            "vlc" => ("VLC Player", "music"),
+            "mpv" => ("mpv", "music"),
             "audacity" => ("Audacity", "music"),
             "fl64" | "fl" => ("FL Studio", "music"),
-            "ableton live" => ("Ableton Live", "music"),
             "discord" => ("Discord", "comms"),
             "teams" | "ms-teams" => ("Microsoft Teams", "comms"),
             "slack" => ("Slack", "comms"),
             "zoom" => ("Zoom", "comms"),
             "telegram" => ("Telegram", "comms"),
-            "whatsapp" => ("WhatsApp", "comms"),
             "obs64" | "obs" => ("OBS Studio", "comms"),
             "steam" | "steamwebhelper" => ("Steam", "game"),
             "epicgameslauncher" => ("Epic Games", "game"),
@@ -212,39 +221,38 @@ mod win_audio {
             "valorant" | "valorant-win64-shipping" => ("VALORANT", "game"),
             "javaw" | "minecraft" => ("Minecraft", "game"),
             "robloxplayerbeta" => ("Roblox", "game"),
-            "code" => ("VS Code", "app"),
-            "explorer" => ("Windows Explorer", "system"),
-            _ => ("", "app"),
+            "explorer" => ("Windows Shell", "system"),
+            _ => ("", "default"),
         };
 
-        if !known_name.is_empty() {
-            return (known_name.to_string(), category.to_string());
+        if !known.is_empty() {
+            return (known.to_string(), cat.to_string());
         }
 
-        let trimmed_hint = display_hint.trim();
-        if !trimmed_hint.is_empty() && !trimmed_hint.starts_with('@') {
-            return (trimmed_hint.to_string(), category.to_string());
+        let hint = display_hint.trim();
+        if !hint.is_empty() && !hint.starts_with('@') {
+            return (hint.to_string(), cat.to_string());
         }
 
         let mut chars = stem.chars();
-        let titled = match chars.next() {
-            Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        let clean = match chars.next() {
+            Some(c) => c.to_uppercase().collect::<String>() + chars.as_str(),
             None => "Application".to_string(),
         };
-        (titled, category.to_string())
+        (clean, cat.to_string())
     }
 
-    unsafe fn process_identity_from_pid(pid: u32) -> (String, String) {
+    unsafe fn resolve_pid(pid: u32) -> (String, String) {
         if pid == 0 {
-            return ("system_sounds".to_string(), "System Sounds".to_string());
+            return ("system_sounds".to_string(), "System".to_string());
         }
         let Ok(handle) = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return (format!("pid_{pid}"), format!("App ({pid})"));
+            return (format!("pid_{pid}"), format!("pid:{pid}"));
         };
 
         let mut buf = [0u16; 512];
         let mut len = buf.len() as u32;
-        let ok = QueryFullProcessImageNameW(
+        let res = QueryFullProcessImageNameW(
             handle,
             PROCESS_NAME_WIN32,
             PWSTR(buf.as_mut_ptr()),
@@ -252,30 +260,27 @@ mod win_audio {
         );
         let _ = CloseHandle(handle);
 
-        if ok.is_ok() && len > 0 {
-            let full_path = String::from_utf16_lossy(&buf[..len as usize]);
-            let path = Path::new(&full_path);
+        if res.is_ok() && len > 0 {
+            let full = String::from_utf16_lossy(&buf[..len as usize]);
+            let path = Path::new(&full);
             let stem = path
                 .file_stem()
                 .map(|s| s.to_string_lossy().into_owned())
-                .unwrap_or_else(|| format!("App_{pid}"));
-            let file_name = path
+                .unwrap_or_else(|| format!("pid_{pid}"));
+            let exe = path
                 .file_name()
                 .map(|s| s.to_string_lossy().into_owned())
                 .unwrap_or_else(|| format!("{stem}.exe"));
-
-            // Merge steamwebhelper into steam so users see a single clean Steam fader
-            let key = match stem.to_lowercase().as_str() {
+            let group_key = match stem.to_lowercase().as_str() {
                 "steamwebhelper" => "steam".to_string(),
                 other => other.to_string(),
             };
-            return (key, file_name);
+            return (group_key, exe);
         }
-
-        (format!("pid_{pid}"), format!("App ({pid})"))
+        (format!("pid_{pid}"), format!("pid:{pid}"))
     }
 
-    unsafe fn read_endpoint_status(device: &IMMDevice) -> (f32, bool, f32) {
+    unsafe fn read_endpoint_triplet(device: &IMMDevice) -> (f32, bool, f32) {
         let mut vol = 1.0f32;
         let mut muted = false;
         let mut peak = 0.0f32;
@@ -292,19 +297,19 @@ mod win_audio {
 
     pub fn get_state(include_inactive: bool) -> Result<MixerState, String> {
         unsafe {
-            let _com = ComGuard::init();
-            let enum_ref = enumerator()?;
+            let _com = ComScope::enter();
+            let enum_ref = create_enumerator()?;
 
-            let output_devices = list_devices(&enum_ref, eRender, "output");
-            let input_devices = list_devices(&enum_ref, eCapture, "input");
+            let output_devices = collect_devices(&enum_ref, eRender, "output");
+            let input_devices = collect_devices(&enum_ref, eCapture, "input");
 
-            let out_dev = default_device(&enum_ref, eRender)?;
-            let (master_volume, master_muted, master_peak) = read_endpoint_status(&out_dev);
+            let out_dev = get_default_endpoint(&enum_ref, eRender)?;
+            let (master_volume, master_muted, master_peak) = read_endpoint_triplet(&out_dev);
 
             let (mic_available, mic_volume, mic_muted, mic_peak) =
-                match default_device(&enum_ref, eCapture) {
-                    Ok(mic_dev) => {
-                        let (v, m, p) = read_endpoint_status(&mic_dev);
+                match get_default_endpoint(&enum_ref, eCapture) {
+                    Ok(mic) => {
+                        let (v, m, p) = read_endpoint_triplet(&mic);
                         (true, v, m, p)
                     }
                     Err(_) => (false, 1.0, false, 0.0),
@@ -313,17 +318,14 @@ mod win_audio {
             let manager: IAudioSessionManager2 = out_dev
                 .Activate(CLSCTX_ALL, None)
                 .map_err(|e| e.to_string())?;
-            let session_enum = manager.GetSessionEnumerator().map_err(|e| e.to_string())?;
-            let count = session_enum.GetCount().map_err(|e| e.to_string())?;
+            let enumerator = manager.GetSessionEnumerator().map_err(|e| e.to_string())?;
+            let count = enumerator.GetCount().map_err(|e| e.to_string())?;
 
-            let mut groups: HashMap<String, AudioApp> = HashMap::new();
+            let mut map: HashMap<String, AudioApp> = HashMap::new();
 
             for i in 0..count {
-                let Ok(control) = session_enum.GetSession(i) else { continue };
-                let state = match control.GetState() {
-                    Ok(s) => s,
-                    Err(_) => continue,
-                };
+                let Ok(ctrl) = enumerator.GetSession(i) else { continue };
+                let Ok(state) = ctrl.GetState() else { continue };
                 if state == AudioSessionStateExpired {
                     continue;
                 }
@@ -332,30 +334,26 @@ mod win_audio {
                     continue;
                 }
 
-                let Ok(control2) = control.cast::<IAudioSessionControl2>() else { continue };
-                let Ok(simple_vol) = control.cast::<ISimpleAudioVolume>() else { continue };
+                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
+                let Ok(svol) = ctrl.cast::<ISimpleAudioVolume>() else { continue };
 
-                let pid = control2.GetProcessId().unwrap_or(0);
-                let volume = simple_vol.GetMasterVolume().unwrap_or(1.0);
-                let muted = simple_vol.GetMute().map(|b| b.as_bool()).unwrap_or(false);
-                let peak = control
+                let pid = ctrl2.GetProcessId().unwrap_or(0);
+                let volume = svol.GetMasterVolume().unwrap_or(1.0);
+                let muted = svol.GetMute().map(|b| b.as_bool()).unwrap_or(false);
+                let peak = ctrl
                     .cast::<IAudioMeterInformation>()
                     .and_then(|m| m.GetPeakValue())
                     .unwrap_or(0.0);
 
-                let display_hint = control
-                    .GetDisplayName()
-                    .map(|p| pwstr_to_string_and_free(p))
-                    .unwrap_or_default();
-
-                let (key, exe_name) = process_identity_from_pid(pid);
+                let hint = ctrl.GetDisplayName().map(|p| take_pwstr(p)).unwrap_or_default();
+                let (key, exe_name) = resolve_pid(pid);
                 let stem = Path::new(&exe_name)
                     .file_stem()
                     .map(|s| s.to_string_lossy().into_owned())
                     .unwrap_or_else(|| key.clone());
-                let (friendly_name, category) = prettify_app_metadata(&stem, &display_hint);
+                let (name, category) = classify_process(&stem, &hint);
 
-                if let Some(existing) = groups.get_mut(&key) {
+                if let Some(existing) = map.get_mut(&key) {
                     if !existing.pids.contains(&pid) {
                         existing.pids.push(pid);
                     }
@@ -369,13 +367,12 @@ mod win_audio {
                         existing.muted = muted;
                     }
                 } else {
-                    groups.insert(
+                    map.insert(
                         key.clone(),
                         AudioApp {
                             key,
                             pids: vec![pid],
-                            primary_pid: pid,
-                            name: friendly_name,
+                            name,
                             exe_name,
                             category,
                             volume,
@@ -388,7 +385,7 @@ mod win_audio {
                 }
             }
 
-            let mut apps: Vec<AudioApp> = groups.into_values().collect();
+            let mut apps: Vec<AudioApp> = map.into_values().collect();
             apps.sort_by(|a, b| {
                 b.active
                     .cmp(&a.active)
@@ -413,37 +410,35 @@ mod win_audio {
 
     pub fn get_meters() -> Result<MeterSnapshot, String> {
         unsafe {
-            let _com = ComGuard::init();
-            let enum_ref = enumerator()?;
+            let _com = ComScope::enter();
+            let enum_ref = create_enumerator()?;
 
             let mut master_peak = 0.0f32;
             let mut app_peaks: HashMap<String, f32> = HashMap::new();
 
-            if let Ok(out_dev) = default_device(&enum_ref, eRender) {
+            if let Ok(out_dev) = get_default_endpoint(&enum_ref, eRender) {
                 if let Ok(meter) = out_dev.Activate::<IAudioMeterInformation>(CLSCTX_ALL, None) {
                     master_peak = meter.GetPeakValue().unwrap_or(0.0);
                 }
-                if let Ok(manager) = out_dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) {
-                    if let Ok(session_enum) = manager.GetSessionEnumerator() {
-                        let count = session_enum.GetCount().unwrap_or(0);
+                if let Ok(mgr) = out_dev.Activate::<IAudioSessionManager2>(CLSCTX_ALL, None) {
+                    if let Ok(sessions) = mgr.GetSessionEnumerator() {
+                        let count = sessions.GetCount().unwrap_or(0);
                         for i in 0..count {
-                            let Ok(control) = session_enum.GetSession(i) else { continue };
-                            if control.GetState().ok() == Some(AudioSessionStateExpired) {
+                            let Ok(ctrl) = sessions.GetSession(i) else { continue };
+                            if ctrl.GetState().ok() == Some(AudioSessionStateExpired) {
                                 continue;
                             }
-                            let Ok(control2) = control.cast::<IAudioSessionControl2>() else {
-                                continue;
-                            };
-                            let pid = control2.GetProcessId().unwrap_or(0);
-                            let peak = control
+                            let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
+                            let pid = ctrl2.GetProcessId().unwrap_or(0);
+                            let peak = ctrl
                                 .cast::<IAudioMeterInformation>()
                                 .and_then(|m| m.GetPeakValue())
                                 .unwrap_or(0.0);
                             if peak > 0.0005 {
-                                let (key, _) = process_identity_from_pid(pid);
-                                let entry = app_peaks.entry(key).or_insert(0.0);
-                                if peak > *entry {
-                                    *entry = peak;
+                                let (key, _) = resolve_pid(pid);
+                                let slot = app_peaks.entry(key).or_insert(0.0);
+                                if peak > *slot {
+                                    *slot = peak;
                                 }
                             }
                         }
@@ -451,7 +446,7 @@ mod win_audio {
                 }
             }
 
-            let mic_peak = default_device(&enum_ref, eCapture)
+            let mic_peak = get_default_endpoint(&enum_ref, eCapture)
                 .ok()
                 .and_then(|d| d.Activate::<IAudioMeterInformation>(CLSCTX_ALL, None).ok())
                 .and_then(|m| m.GetPeakValue().ok())
@@ -465,36 +460,34 @@ mod win_audio {
         }
     }
 
-    unsafe fn set_endpoint_audio(
+    unsafe fn update_endpoint(
         flow: EDataFlow,
         volume: Option<f32>,
         muted: Option<bool>,
     ) -> Result<(), String> {
-        let _com = ComGuard::init();
-        let enum_ref = enumerator()?;
-        let device = default_device(&enum_ref, flow)?;
-        let endpoint: IAudioEndpointVolume = device
+        let _com = ComScope::enter();
+        let enum_ref = create_enumerator()?;
+        let dev = get_default_endpoint(&enum_ref, flow)?;
+        let ep: IAudioEndpointVolume = dev
             .Activate(CLSCTX_ALL, None)
             .map_err(|e| e.to_string())?;
         if let Some(v) = volume {
-            endpoint
-                .SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), std::ptr::null())
+            ep.SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), std::ptr::null())
                 .map_err(|e| e.to_string())?;
         }
         if let Some(m) = muted {
-            endpoint
-                .SetMute(m, std::ptr::null())
+            ep.SetMute(m, std::ptr::null())
                 .map_err(|e| e.to_string())?;
         }
         Ok(())
     }
 
     pub fn set_master(volume: Option<f32>, muted: Option<bool>) -> Result<(), String> {
-        unsafe { set_endpoint_audio(eRender, volume, muted) }
+        unsafe { update_endpoint(eRender, volume, muted) }
     }
 
     pub fn set_mic(volume: Option<f32>, muted: Option<bool>) -> Result<(), String> {
-        unsafe { set_endpoint_audio(eCapture, volume, muted) }
+        unsafe { update_endpoint(eCapture, volume, muted) }
     }
 
     pub fn set_app(
@@ -504,35 +497,33 @@ mod win_audio {
         muted: Option<bool>,
     ) -> Result<(), String> {
         unsafe {
-            let _com = ComGuard::init();
-            let enum_ref = enumerator()?;
-            let device = default_device(&enum_ref, eRender)?;
-            let manager: IAudioSessionManager2 = device
+            let _com = ComScope::enter();
+            let enum_ref = create_enumerator()?;
+            let dev = get_default_endpoint(&enum_ref, eRender)?;
+            let mgr: IAudioSessionManager2 = dev
                 .Activate(CLSCTX_ALL, None)
                 .map_err(|e| e.to_string())?;
-            let session_enum = manager.GetSessionEnumerator().map_err(|e| e.to_string())?;
-            let count = session_enum.GetCount().map_err(|e| e.to_string())?;
+            let sessions = mgr.GetSessionEnumerator().map_err(|e| e.to_string())?;
+            let count = sessions.GetCount().map_err(|e| e.to_string())?;
 
             for i in 0..count {
-                let Ok(control) = session_enum.GetSession(i) else { continue };
-                let Ok(control2) = control.cast::<IAudioSessionControl2>() else { continue };
-                let pid = control2.GetProcessId().unwrap_or(u32::MAX);
+                let Ok(ctrl) = sessions.GetSession(i) else { continue };
+                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
+                let pid = ctrl2.GetProcessId().unwrap_or(u32::MAX);
                 if pid == u32::MAX {
                     continue;
                 }
-
-                let matches = target_pids.contains(&pid) || {
-                    let (key, _) = process_identity_from_pid(pid);
-                    !target_key.is_empty() && key == target_key
+                let matched = target_pids.contains(&pid) || {
+                    let (k, _) = resolve_pid(pid);
+                    !target_key.is_empty() && k == target_key
                 };
-
-                if matches {
-                    if let Ok(simple_vol) = control.cast::<ISimpleAudioVolume>() {
+                if matched {
+                    if let Ok(svol) = ctrl.cast::<ISimpleAudioVolume>() {
                         if let Some(v) = volume {
-                            let _ = simple_vol.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null());
+                            let _ = svol.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null());
                         }
                         if let Some(m) = muted {
-                            let _ = simple_vol.SetMute(m, std::ptr::null());
+                            let _ = svol.SetMute(m, std::ptr::null());
                         }
                     }
                 }
@@ -543,38 +534,37 @@ mod win_audio {
 
     pub fn set_default_device(device_id: &str) -> Result<(), String> {
         unsafe {
-            let _com = ComGuard::init();
+            let _com = ComScope::enter();
             let unk: IUnknown =
                 CoCreateInstance(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)
                     .map_err(|e| e.to_string())?;
 
-            type QueryInterfaceFn =
-                unsafe extern "system" fn(*mut c_void, *const GUID, *mut *mut c_void) -> HRESULT;
-            type ReleaseFn = unsafe extern "system" fn(*mut c_void) -> u32;
-            type SetDefaultEndpointFn =
-                unsafe extern "system" fn(*mut c_void, *const u16, i32) -> HRESULT;
-
             let unk_raw = unk.as_raw();
-            let unk_vtbl = *(unk_raw as *const *const usize);
-            let qi: QueryInterfaceFn = std::mem::transmute(*unk_vtbl.add(0));
+            let unk_obj = unk_raw as *mut IPolicyConfigComObject;
+            let qi = (*(*unk_obj).vtbl).query_interface;
 
             let mut policy_ptr: *mut c_void = std::ptr::null_mut();
-            let hr = qi(unk_raw, &IID_IPOLICY_CONFIG, &mut policy_ptr);
+            let mut hr = qi(unk_raw, &IID_IPOLICY_CONFIG_WIN10, &mut policy_ptr);
             if hr.is_err() || policy_ptr.is_null() {
-                return Err(format!("IPolicyConfig QueryInterface failed: {hr:?}"));
+                hr = qi(unk_raw, &IID_IPOLICY_CONFIG_VISTA, &mut policy_ptr);
+            }
+            if hr.is_err() || policy_ptr.is_null() {
+                return Err(format!("Audio policy interface unavailable: {hr:?}"));
             }
 
-            let policy_vtbl = *(policy_ptr as *const *const usize);
-            let set_default: SetDefaultEndpointFn = std::mem::transmute(*policy_vtbl.add(13));
-            let release: ReleaseFn = std::mem::transmute(*policy_vtbl.add(2));
+            let policy_obj = policy_ptr as *mut IPolicyConfigComObject;
+            let set_endpoint = (*(*policy_obj).vtbl).set_default_endpoint;
+            let release = (*(*policy_obj).vtbl).release;
 
             let wide_id: Vec<u16> = device_id.encode_utf16().chain(std::iter::once(0)).collect();
-            let res = set_default(policy_ptr, wide_id.as_ptr(), eConsole.0);
-            let _ = set_default(policy_ptr, wide_id.as_ptr(), eMultimedia.0);
-            let _ = set_default(policy_ptr, wide_id.as_ptr(), eCommunications.0);
+            let pcw = PCWSTR(wide_id.as_ptr());
+
+            let r1 = set_endpoint(policy_ptr, pcw, eConsole);
+            let _ = set_endpoint(policy_ptr, pcw, eMultimedia);
+            let _ = set_endpoint(policy_ptr, pcw, eCommunications);
 
             release(policy_ptr);
-            res.ok().map_err(|e| e.to_string())
+            r1.ok().map_err(|e| e.to_string())
         }
     }
 }
