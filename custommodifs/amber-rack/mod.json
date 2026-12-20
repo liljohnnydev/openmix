@@ -2,7 +2,7 @@
   "name": "Amber Rack 19",
   "author": "OpenMix",
   "version": "1.0.2",
-  "description": "Warm analog broadcast console with 20-segment phosphor meters and custom squared hardware icons.",
+  "description": "Warm amber controls on a dark background.",
   "meter_style": "segmented",
   "background": "background.svg",
   "variables": {

@@ -50,17 +50,14 @@ mod win_audio {
     use std::collections::HashMap;
     use std::ffi::c_void;
     use std::path::Path;
-    use windows::core::{Interface, GUID, HRESULT, IUnknown, PCWSTR, PWSTR};
+    use windows::core::{IUnknown, Interface, GUID, HRESULT, PCWSTR, PWSTR};
     use windows::Win32::Devices::FunctionDiscovery::PKEY_Device_FriendlyName;
     use windows::Win32::Foundation::CloseHandle;
-    use windows::Win32::Media::Audio::Endpoints::{
-        IAudioEndpointVolume, IAudioMeterInformation,
-    };
+    use windows::Win32::Media::Audio::Endpoints::{IAudioEndpointVolume, IAudioMeterInformation};
     use windows::Win32::Media::Audio::{
         eCapture, eCommunications, eConsole, eMultimedia, eRender, AudioSessionStateActive,
-        AudioSessionStateExpired, EDataFlow, ERole, IAudioSessionControl2,
-        IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume,
-        DEVICE_STATE_ACTIVE,
+        AudioSessionStateExpired, EDataFlow, ERole, IAudioSessionControl2, IAudioSessionManager2,
+        IMMDevice, IMMDeviceEnumerator, ISimpleAudioVolume, DEVICE_STATE_ACTIVE,
     };
     use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
     use windows::Win32::System::Com::{
@@ -73,14 +70,10 @@ mod win_audio {
     };
     use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 
-    const CLSID_MMDEVICE_ENUMERATOR: GUID =
-        GUID::from_u128(0xbcde0395_e52f_467c_8e3d_c4579291692e);
+    const CLSID_MMDEVICE_ENUMERATOR: GUID = GUID::from_u128(0xbcde0395_e52f_467c_8e3d_c4579291692e);
     const CLSID_POLICY_CONFIG_CLIENT: GUID =
         GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
-    const IID_IPOLICY_CONFIG_WIN10: GUID =
-        GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
-    const IID_IPOLICY_CONFIG_VISTA: GUID =
-        GUID::from_u128(0x568b9108_44bf_40b4_9006_86afe5b5a620);
+    const IID_IPOLICY_CONFIG_WIN10: GUID = GUID::from_u128(0xf8679f50_850a_41cf_9c72_430f290290c8);
 
     #[repr(C)]
     struct IPolicyConfigVtbl {
@@ -127,8 +120,7 @@ mod win_audio {
     }
 
     unsafe fn create_enumerator() -> Result<IMMDeviceEnumerator, String> {
-        CoCreateInstance(&CLSID_MMDEVICE_ENUMERATOR, None, CLSCTX_ALL)
-            .map_err(|e| e.to_string())
+        CoCreateInstance(&CLSID_MMDEVICE_ENUMERATOR, None, CLSCTX_ALL).map_err(|e| e.to_string())
     }
 
     unsafe fn get_default_endpoint(
@@ -303,8 +295,11 @@ mod win_audio {
             let output_devices = collect_devices(&enum_ref, eRender, "output");
             let input_devices = collect_devices(&enum_ref, eCapture, "input");
 
-            let out_dev = get_default_endpoint(&enum_ref, eRender)?;
-            let (master_volume, master_muted, master_peak) = read_endpoint_triplet(&out_dev);
+            let out_dev = get_default_endpoint(&enum_ref, eRender).ok();
+            let (master_volume, master_muted, master_peak) = out_dev
+                .as_ref()
+                .map(|device| read_endpoint_triplet(device))
+                .unwrap_or((0.0, false, 0.0));
 
             let (mic_available, mic_volume, mic_muted, mic_peak) =
                 match get_default_endpoint(&enum_ref, eCapture) {
@@ -315,6 +310,20 @@ mod win_audio {
                     Err(_) => (false, 1.0, false, 0.0),
                 };
 
+            let Some(out_dev) = out_dev else {
+                return Ok(MixerState {
+                    master_volume,
+                    master_muted,
+                    master_peak,
+                    mic_available,
+                    mic_volume,
+                    mic_muted,
+                    mic_peak,
+                    output_devices,
+                    input_devices,
+                    apps: Vec::new(),
+                });
+            };
             let manager: IAudioSessionManager2 = out_dev
                 .Activate(CLSCTX_ALL, None)
                 .map_err(|e| e.to_string())?;
@@ -324,7 +333,9 @@ mod win_audio {
             let mut map: HashMap<String, AudioApp> = HashMap::new();
 
             for i in 0..count {
-                let Ok(ctrl) = enumerator.GetSession(i) else { continue };
+                let Ok(ctrl) = enumerator.GetSession(i) else {
+                    continue;
+                };
                 let Ok(state) = ctrl.GetState() else { continue };
                 if state == AudioSessionStateExpired {
                     continue;
@@ -334,8 +345,12 @@ mod win_audio {
                     continue;
                 }
 
-                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
-                let Ok(svol) = ctrl.cast::<ISimpleAudioVolume>() else { continue };
+                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
+                    continue;
+                };
+                let Ok(svol) = ctrl.cast::<ISimpleAudioVolume>() else {
+                    continue;
+                };
 
                 let pid = ctrl2.GetProcessId().unwrap_or(0);
                 let volume = svol.GetMasterVolume().unwrap_or(1.0);
@@ -345,7 +360,10 @@ mod win_audio {
                     .and_then(|m| m.GetPeakValue())
                     .unwrap_or(0.0);
 
-                let hint = ctrl.GetDisplayName().map(|p| take_pwstr(p)).unwrap_or_default();
+                let hint = ctrl
+                    .GetDisplayName()
+                    .map(|p| take_pwstr(p))
+                    .unwrap_or_default();
                 let (key, exe_name) = resolve_pid(pid);
                 let stem = Path::new(&exe_name)
                     .file_stem()
@@ -424,11 +442,15 @@ mod win_audio {
                     if let Ok(sessions) = mgr.GetSessionEnumerator() {
                         let count = sessions.GetCount().unwrap_or(0);
                         for i in 0..count {
-                            let Ok(ctrl) = sessions.GetSession(i) else { continue };
+                            let Ok(ctrl) = sessions.GetSession(i) else {
+                                continue;
+                            };
                             if ctrl.GetState().ok() == Some(AudioSessionStateExpired) {
                                 continue;
                             }
-                            let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
+                            let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
+                                continue;
+                            };
                             let pid = ctrl2.GetProcessId().unwrap_or(0);
                             let peak = ctrl
                                 .cast::<IAudioMeterInformation>()
@@ -468,16 +490,13 @@ mod win_audio {
         let _com = ComScope::enter();
         let enum_ref = create_enumerator()?;
         let dev = get_default_endpoint(&enum_ref, flow)?;
-        let ep: IAudioEndpointVolume = dev
-            .Activate(CLSCTX_ALL, None)
-            .map_err(|e| e.to_string())?;
+        let ep: IAudioEndpointVolume = dev.Activate(CLSCTX_ALL, None).map_err(|e| e.to_string())?;
         if let Some(v) = volume {
             ep.SetMasterVolumeLevelScalar(v.clamp(0.0, 1.0), std::ptr::null())
                 .map_err(|e| e.to_string())?;
         }
         if let Some(m) = muted {
-            ep.SetMute(m, std::ptr::null())
-                .map_err(|e| e.to_string())?;
+            ep.SetMute(m, std::ptr::null()).map_err(|e| e.to_string())?;
         }
         Ok(())
     }
@@ -500,15 +519,18 @@ mod win_audio {
             let _com = ComScope::enter();
             let enum_ref = create_enumerator()?;
             let dev = get_default_endpoint(&enum_ref, eRender)?;
-            let mgr: IAudioSessionManager2 = dev
-                .Activate(CLSCTX_ALL, None)
-                .map_err(|e| e.to_string())?;
+            let mgr: IAudioSessionManager2 =
+                dev.Activate(CLSCTX_ALL, None).map_err(|e| e.to_string())?;
             let sessions = mgr.GetSessionEnumerator().map_err(|e| e.to_string())?;
             let count = sessions.GetCount().map_err(|e| e.to_string())?;
 
             for i in 0..count {
-                let Ok(ctrl) = sessions.GetSession(i) else { continue };
-                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else { continue };
+                let Ok(ctrl) = sessions.GetSession(i) else {
+                    continue;
+                };
+                let Ok(ctrl2) = ctrl.cast::<IAudioSessionControl2>() else {
+                    continue;
+                };
                 let pid = ctrl2.GetProcessId().unwrap_or(u32::MAX);
                 if pid == u32::MAX {
                     continue;
@@ -520,10 +542,12 @@ mod win_audio {
                 if matched {
                     if let Ok(svol) = ctrl.cast::<ISimpleAudioVolume>() {
                         if let Some(v) = volume {
-                            let _ = svol.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null());
+                            svol.SetMasterVolume(v.clamp(0.0, 1.0), std::ptr::null())
+                                .map_err(|e| e.to_string())?;
                         }
                         if let Some(m) = muted {
-                            let _ = svol.SetMute(m, std::ptr::null());
+                            svol.SetMute(m, std::ptr::null())
+                                .map_err(|e| e.to_string())?;
                         }
                     }
                 }
@@ -535,19 +559,15 @@ mod win_audio {
     pub fn set_default_device(device_id: &str) -> Result<(), String> {
         unsafe {
             let _com = ComScope::enter();
-            let unk: IUnknown =
-                CoCreateInstance(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)
-                    .map_err(|e| e.to_string())?;
+            let unk: IUnknown = CoCreateInstance(&CLSID_POLICY_CONFIG_CLIENT, None, CLSCTX_ALL)
+                .map_err(|e| e.to_string())?;
 
             let unk_raw = unk.as_raw();
             let unk_obj = unk_raw as *mut IPolicyConfigComObject;
             let qi = (*(*unk_obj).vtbl).query_interface;
 
             let mut policy_ptr: *mut c_void = std::ptr::null_mut();
-            let mut hr = qi(unk_raw, &IID_IPOLICY_CONFIG_WIN10, &mut policy_ptr);
-            if hr.is_err() || policy_ptr.is_null() {
-                hr = qi(unk_raw, &IID_IPOLICY_CONFIG_VISTA, &mut policy_ptr);
-            }
+            let hr = qi(unk_raw, &IID_IPOLICY_CONFIG_WIN10, &mut policy_ptr);
             if hr.is_err() || policy_ptr.is_null() {
                 return Err(format!("Audio policy interface unavailable: {hr:?}"));
             }
@@ -560,19 +580,40 @@ mod win_audio {
             let pcw = PCWSTR(wide_id.as_ptr());
 
             let r1 = set_endpoint(policy_ptr, pcw, eConsole);
-            let _ = set_endpoint(policy_ptr, pcw, eMultimedia);
-            let _ = set_endpoint(policy_ptr, pcw, eCommunications);
+            let r2 = set_endpoint(policy_ptr, pcw, eMultimedia);
+            let r3 = set_endpoint(policy_ptr, pcw, eCommunications);
 
             release(policy_ptr);
-            r1.ok().map_err(|e| e.to_string())
+            r1.ok().and(r2.ok()).and(r3.ok()).map_err(|e| e.to_string())
         }
     }
 }
 
 #[cfg(windows)]
-pub use win_audio::{
-    get_meters, get_state, set_app, set_default_device, set_master, set_mic,
-};
+pub use win_audio::{get_meters, get_state, set_app, set_default_device, set_master, set_mic};
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    // Reads only: never changes the user's audio settings.
+    #[test]
+    #[ignore = "requires a Windows audio service; run with --ignored on a desktop"]
+    fn reads_windows_audio_without_changing_it() {
+        let state = get_state(true).expect("enumerate Windows audio");
+        assert!((0.0..=1.0).contains(&state.master_volume));
+        assert!((0.0..=1.0).contains(&state.mic_volume));
+        let mut keys = std::collections::HashSet::new();
+        for app in state.apps {
+            assert!(keys.insert(app.key));
+            assert!(app.session_count > 0);
+            assert!((0.0..=1.0).contains(&app.volume));
+        }
+        let meters = get_meters().expect("read Windows audio meters");
+        assert!((0.0..=1.0).contains(&meters.master_peak));
+        assert!((0.0..=1.0).contains(&meters.mic_peak));
+    }
+}
 
 #[cfg(not(windows))]
 pub fn get_state(_include_inactive: bool) -> Result<MixerState, String> {

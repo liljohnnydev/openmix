@@ -1018,3 +1018,28 @@ body[data-meter="line"] .om-fader-meter {
   background: var(--danger);
   color: #ffffff;
 }
+/* Keep controls usable in the compact mixer window. */
+button, input { font: inherit; }
+button:focus-visible, input:focus-visible, [role="slider"]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 3px;
+}
+.mixer-body { min-height: 0; gap: 12px; padding: 14px; }
+.panel { padding: 12px; }
+.channel-title { font-size: 13px; }
+.om-fader { min-height: 28px; }
+.om-dropdown-trigger { height: 34px; }
+.om-dropdown-item { min-height: 34px; }
+.routing-panel { position: relative; z-index: 3; }
+.error-note { color: var(--text); border-color: var(--danger); text-align: left; white-space: normal; }
+#app-status { position: absolute; top: 42px; left: 10px; right: 10px; z-index: 100; background: var(--surface); cursor: pointer; }
+.apps-toolbar { flex-wrap: wrap; gap: 8px; }
+.apps-actions { flex-wrap: wrap; }
+.search-field { min-width: 90px; }
+.drawer { max-width: 100%; }
+.pref-split { flex-wrap: wrap; gap: 10px; }
+@media (max-width: 390px) {
+  .brand-ver { display: none; }
+  .routing-grid { grid-template-columns: 1fr; }
+  .drawer-head { flex-wrap: wrap; gap: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

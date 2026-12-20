@@ -23,7 +23,7 @@
         "shadow": true,
         "resizable": true,
         "skipTaskbar": false,
-        "visible": true
+        "visible": false
       }
     ],
     "security": {

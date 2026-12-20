@@ -23,7 +23,7 @@
 
         <div class="titlebar-tools">
           <button id="btn-pin" class="tool-btn" title="Always on Top" data-icon-slot="pin"></button>
-          <button id="btn-mods" class="tool-btn" title="Mods and Customizations (custommodifs)" data-icon-slot="mods"></button>
+          <button id="btn-mods" class="tool-btn" title="Appearance" data-icon-slot="mods"></button>
           <button id="btn-settings" class="tool-btn" title="Preferences" data-icon-slot="settings"></button>
           <button id="btn-github" class="tool-btn" title="GitHub Repository" data-icon-slot="github"></button>
           <span class="titlebar-sep"></span>
@@ -37,7 +37,9 @@
         <button id="btn-install-update" class="action-btn">Install</button>
       </div>
 
+      <button id="app-status" class="status-note error-note hidden" title="Dismiss message" role="alert"></button>
       <main class="mixer-body">
+        <div id="audio-status" class="status-note error-note hidden" role="status"></div>
         <section class="panel routing-panel">
           <div class="routing-grid">
             <div class="route-cell">
@@ -55,7 +57,7 @@
           <div id="master-row" class="channel-row">
             <div class="channel-meta">
               <div class="channel-name-group">
-                <span class="channel-title">Master Output</span>
+                <span class="channel-title">Output volume</span>
                 <span id="master-sub" class="channel-sub">Default Output</span>
               </div>
               <span id="master-val" class="mono-val">100%</span>
@@ -89,7 +91,7 @@
             <span id="apps-count" class="count-tag">0</span>
           </div>
           <div class="apps-actions">
-            <input id="search-input" class="search-field" type="text" placeholder="Filter..." spellcheck="false" />
+            <input id="search-input" class="search-field" type="text" placeholder="Find an app..." spellcheck="false" />
             <div id="seg-session-filter"></div>
             <button id="btn-refresh" class="tool-btn small-tool" title="Rescan Audio Sessions" data-icon-slot="refresh"></button>
           </div>
@@ -101,7 +103,7 @@
       <aside id="drawer-mods" class="drawer hidden">
         <div class="drawer-head">
           <div>
-            <div class="drawer-title">Mods &amp; Customizations</div>
+            <div class="drawer-title">Appearance</div>
             <div id="mods-dir-label" class="drawer-sub">custommodifs/</div>
           </div>
           <div class="drawer-head-btns">
@@ -110,22 +112,22 @@
               <span>Folder</span>
             </button>
             <button id="btn-rescan-mods" class="ghost-btn">Rescan</button>
-            <button class="tool-btn" data-close-drawer="drawer-mods" data-icon-slot="close"></button>
+            <button class="tool-btn" aria-label="Close panel" data-close-drawer="drawer-mods" data-icon-slot="close"></button>
           </div>
         </div>
 
         <div class="drawer-content">
-          <div class="block-label">INSTALLED MOD PACKS (custommodifs)</div>
+          <div class="block-label">THEMES</div>
           <div id="mods-list" class="mods-list"></div>
 
-          <div class="block-label">IMPORT MOD FOLDER</div>
+          <div class="block-label">IMPORT THEME</div>
           <div class="inline-form">
             <input id="inp-import-mod" class="text-field" type="text" placeholder="Mod folder name or full path..." spellcheck="false" />
             <button id="btn-import-mod" class="action-btn">Import</button>
           </div>
           <div id="mod-import-status" class="status-note hidden"></div>
 
-          <div class="block-label">LIVE TUNING &amp; CUSTOM PICKERS</div>
+          <div class="block-label">COLORS AND METERS</div>
           <div class="tuner-card">
             <div class="tuner-row">
               <span class="tuner-label">Accent Color</span>
@@ -154,8 +156,8 @@
             </div>
 
             <div class="save-mod-bar">
-              <input id="inp-save-mod-name" class="text-field" type="text" placeholder="Save tweaks as new mod folder..." spellcheck="false" />
-              <button id="btn-save-mod" class="ghost-btn">Save Mod</button>
+              <input id="inp-save-mod-name" class="text-field" type="text" placeholder="Theme name..." spellcheck="false" />
+              <button id="btn-save-mod" class="ghost-btn">Save theme</button>
             </div>
           </div>
         </div>
@@ -165,16 +167,16 @@
         <div class="drawer-head">
           <div>
             <div class="drawer-title">Preferences</div>
-            <div class="drawer-sub">Taskbar lifecycle, startup, and global shortcut</div>
+            <div class="drawer-sub">Startup, tray icon, and keyboard shortcut</div>
           </div>
-          <button class="tool-btn" data-close-drawer="drawer-settings" data-icon-slot="close"></button>
+          <button class="tool-btn" aria-label="Close panel" data-close-drawer="drawer-settings" data-icon-slot="close"></button>
         </div>
 
         <div class="drawer-content">
           <div class="pref-card">
             <div class="pref-block">
               <div class="pref-title">Close Button Behavior</div>
-              <div class="pref-desc">Keep in Taskbar minimizes OpenMix so it always remains accessible on your Windows Taskbar.</div>
+              <div class="pref-desc">Hide to tray keeps OpenMix running beside the clock. Click its tray icon to reopen the mixer.</div>
               <div id="seg-close-mode" class="mt-8"></div>
             </div>
 
@@ -183,7 +185,7 @@
             <div class="pref-line">
               <div>
                 <div class="pref-title">Launch at Windows Startup</div>
-                <div class="pref-desc">Starts OpenMix minimized in your taskbar on login</div>
+                <div class="pref-desc">Start in the tray when you sign in, without opening the mixer.</div>
               </div>
               <div id="tog-autostart"></div>
             </div>
@@ -204,7 +206,7 @@
               <div class="pref-split">
                 <div>
                   <div class="pref-title">Global Toggle Shortcut</div>
-                  <div class="pref-desc">Click recorder to bind a new key combination</div>
+                  <div class="pref-desc">Click to set a shortcut. Press Escape to cancel.</div>
                 </div>
                 <button id="btn-record-hotkey" class="hotkey-btn">Alt+Shift+M</button>
               </div>
@@ -212,7 +214,7 @@
           </div>
 
           <div class="pref-footer">
-            <button id="btn-quit" class="danger-btn">Quit OpenMix Completely</button>
+            <button id="btn-quit" class="danger-btn">Quit OpenMix</button>
           </div>
         </div>
       </aside>

@@ -2,7 +2,7 @@
   "name": "Mono Technical",
   "author": "OpenMix",
   "version": "1.0.2",
-  "description": "Pure high-contrast monochrome hardware specification with sharp 2px corners.",
+  "description": "A simple monochrome theme.",
   "meter_style": "segmented",
   "variables": {
     "bg": "#090909",

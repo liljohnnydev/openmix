@@ -2,7 +2,7 @@
   "name": "Arctic Slate",
   "author": "OpenMix",
   "version": "1.0.2",
-  "description": "Cool slate engineering surface with ice-blue signal meters and crisp thin faders.",
+  "description": "Cool gray surfaces with blue accents.",
   "meter_style": "line",
   "variables": {
     "bg": "#0b1016",

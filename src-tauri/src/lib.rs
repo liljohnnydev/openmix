@@ -3,6 +3,7 @@ mod mods;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, Ordering};
+use std::sync::Mutex;
 use tauri::{
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
@@ -11,10 +12,12 @@ use tauri::{
 use tauri_plugin_autostart::ManagerExt as AutostartExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
-// 0 = Minimize to Taskbar (Default: keeps OpenMix visible in Windows Taskbar)
-// 1 = Hide to System Tray only
+// 0 = Minimize to Taskbar
+// 1 = Hide to System Tray (default)
 // 2 = Exit application
-static CLOSE_MODE: AtomicU8 = AtomicU8::new(0);
+static CLOSE_MODE: AtomicU8 = AtomicU8::new(1);
+
+struct CurrentShortcut(Mutex<String>);
 
 struct ManagedTray(#[allow(dead_code)] TrayIcon);
 
@@ -146,7 +149,7 @@ fn set_autostart_enabled(app: AppHandle, enabled: bool) -> Result<bool, String> 
     if enabled {
         manager.enable().map_err(|e| e.to_string())?;
     } else {
-        let _ = manager.disable();
+        manager.disable().map_err(|e| e.to_string())?;
     }
     manager.is_enabled().map_err(|e| e.to_string())
 }
@@ -154,12 +157,25 @@ fn set_autostart_enabled(app: AppHandle, enabled: bool) -> Result<bool, String> 
 #[tauri::command]
 fn set_global_hotkey(app: AppHandle, shortcut: String) -> Result<String, String> {
     let gs = app.global_shortcut();
-    let _ = gs.unregister_all();
+    let state = app.state::<CurrentShortcut>();
+    let mut current = state.0.lock().map_err(|e| e.to_string())?;
     let clean = shortcut.trim();
+    if clean == current.as_str() {
+        return Ok(clean.to_string());
+    }
     if clean.is_empty() || clean.eq_ignore_ascii_case("none") {
+        gs.unregister_all().map_err(|e| e.to_string())?;
+        current.clear();
         return Ok("Disabled".into());
     }
     gs.register(clean).map_err(|e| e.to_string())?;
+    if !current.is_empty() {
+        if let Err(error) = gs.unregister(current.as_str()) {
+            let _ = gs.unregister(clean);
+            return Err(error.to_string());
+        }
+    }
+    *current = clean.to_string();
     Ok(clean.to_string())
 }
 
@@ -209,11 +225,14 @@ fn quit_application(app: AppHandle) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            restore_main_window(app);
+        }))
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
-            Some(vec!["--minimized"]),
+            Some(vec!["--background"]),
         ))
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
@@ -230,19 +249,35 @@ pub fn run() {
                 .handle()
                 .plugin(tauri_plugin_updater::Builder::new().build());
 
-            let _ = app.global_shortcut().register("Alt+Shift+M");
+            let initial_shortcut = if app.global_shortcut().register("Alt+Shift+M").is_ok() {
+                "Alt+Shift+M"
+            } else {
+                ""
+            };
+            app.manage(CurrentShortcut(Mutex::new(initial_shortcut.into())));
+            // Enable startup once; later launches respect the user's Windows setting.
+            if let Ok(config_dir) = app.path().app_config_dir() {
+                let marker = config_dir.join("startup-initialized");
+                if !marker.exists() && app.autolaunch().enable().is_ok() {
+                    let _ = std::fs::create_dir_all(&config_dir);
+                    let _ = std::fs::write(marker, b"1");
+                }
+            }
             let _ = mods::candidate_mods_dirs(app.handle());
 
-            let show_item =
-                MenuItem::with_id(app, "show", "Open OpenMix", true, None::<&str>)?;
+            let show_item = MenuItem::with_id(app, "show", "Open OpenMix", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
             let mute_master =
                 MenuItem::with_id(app, "mute_master", "Toggle Master Mute", true, None::<&str>)?;
-            let mute_mic =
-                MenuItem::with_id(app, "mute_mic", "Toggle Microphone Mute", true, None::<&str>)?;
+            let mute_mic = MenuItem::with_id(
+                app,
+                "mute_mic",
+                "Toggle Microphone Mute",
+                true,
+                None::<&str>,
+            )?;
             let sep2 = PredefinedMenuItem::separator(app)?;
-            let quit_item =
-                MenuItem::with_id(app, "quit", "Quit OpenMix", true, None::<&str>)?;
+            let quit_item = MenuItem::with_id(app, "quit", "Quit OpenMix", true, None::<&str>)?;
 
             let tray_menu = Menu::with_items(
                 app,
@@ -298,8 +333,8 @@ pub fn run() {
 
             if let Some(w) = app.get_webview_window("main") {
                 let _ = w.set_skip_taskbar(false);
-                if std::env::args().any(|a| a == "--minimized") {
-                    let _ = w.minimize();
+                if !std::env::args().any(|a| a == "--background" || a == "--minimized") {
+                    let _ = w.show();
                 }
             }
 

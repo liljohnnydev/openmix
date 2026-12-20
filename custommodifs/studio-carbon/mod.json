@@ -2,7 +2,7 @@
   "name": "Studio Carbon",
   "author": "OpenMix",
   "version": "1.0.2",
-  "description": "Precision matte carbon mixer with crisp hairline borders and emerald signal meters.",
+  "description": "Dark gray with green meters.",
   "meter_style": "continuous",
   "variables": {
     "bg": "#0e1013",

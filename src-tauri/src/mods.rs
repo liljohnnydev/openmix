@@ -36,8 +36,7 @@ pub struct ModsCatalog {
     pub mods: Vec<LoadedMod>,
 }
 
-const B64_TABLE: &[u8; 64] =
-    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const B64_TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
 fn encode_base64(input: &[u8]) -> String {
     let mut out = String::with_capacity(((input.len() + 2) / 3) * 4);
@@ -160,6 +159,9 @@ fn copy_dir_overwrite(src: &Path, dst: &Path) -> Result<(), String> {
     let entries = fs::read_dir(src).map_err(|e| e.to_string())?;
     for entry in entries.flatten() {
         let path = entry.path();
+        if entry.file_type().map_err(|e| e.to_string())?.is_symlink() {
+            return Err("Theme folders cannot contain symbolic links.".into());
+        }
         let name = entry.file_name();
         if name.to_string_lossy().starts_with(".git") {
             continue;
@@ -361,6 +363,13 @@ pub fn scan_catalog(app: &AppHandle) -> Result<ModsCatalog, String> {
         }
     }
 
+    if let Ok(entries) = fs::read_dir(&primary) {
+        for entry in entries.flatten() {
+            if let Some(loaded) = load_single_mod(&entry.path()) {
+                by_id.insert(loaded.id.clone(), loaded);
+            }
+        }
+    }
     let mut mods: Vec<LoadedMod> = by_id.into_values().collect();
     mods.sort_by(|a, b| {
         (a.id != "studio-carbon")
@@ -415,8 +424,13 @@ pub fn import_mod(app: &AppHandle, source: &str) -> Result<LoadedMod, String> {
     }
 
     let dest = primary.join(&mod_id);
-    if src_path != dest {
-        copy_dir_overwrite(&src_path, &dest)?;
+    let source = fs::canonicalize(&src_path).map_err(|e| e.to_string())?;
+    let destination = fs::canonicalize(&dest).unwrap_or_else(|_| primary.join(&mod_id));
+    if source != destination {
+        if destination.starts_with(&source) || source.starts_with(&destination) {
+            return Err("Choose a theme folder outside the destination folder.".into());
+        }
+        copy_dir_overwrite(&source, &dest)?;
     }
 
     load_single_mod(&dest)

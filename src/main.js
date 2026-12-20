@@ -1,4 +1,5 @@
-import { invoke } from "@tauri-apps/api/core";
+import { createCommandQueue } from "./command-queue.js";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
@@ -36,12 +37,19 @@ function loadStorage(key, fallback) {
 }
 
 let prefs = loadStorage("openmix_prefs_102", {
-  closeMode: "taskbar",
+  closeMode: "tray",
   pinned: false,
   showInactive: false,
   hotkey: "Alt+Shift+M",
   activeModId: "studio-carbon",
 });
+
+// Move existing installs to tray behavior once; keep later user choices.
+if (!localStorage.getItem("openmix_tray_migrated")) {
+  prefs.closeMode = "tray";
+  localStorage.setItem("openmix_prefs_102", JSON.stringify(prefs));
+  localStorage.setItem("openmix_tray_migrated", "1");
+}
 
 let overrides = loadStorage("openmix_overrides_102", {
   accent: "",
@@ -66,7 +74,17 @@ let micMuted = false;
 
 const appStrips = new Map();
 const peakMemory = new Map();
-const rpcQueue = new Map();
+function showError(message) {
+  const box = document.getElementById("app-status");
+  box.textContent = message;
+  box.classList.remove("hidden");
+}
+window.addEventListener("unhandledrejection", (event) => {
+  showError(String(event.reason));
+});
+const commands = createCommandQueue(invoke, (error) => showError(String(error)));
+let refreshRunning = false;
+let metersRunning = false;
 
 function renderIconMarkup(slot) {
   const custom = activeMod && activeMod.icons && activeMod.icons[slot];
@@ -99,7 +117,11 @@ function createCustomFader(mountEl, { id, initial = 100, onChange, onMiddleMute 
   const root = document.createElement("div");
   root.className = "om-fader";
   root.tabIndex = 0;
+  let disabled = false;
   root.setAttribute("role", "slider");
+  root.setAttribute("aria-label", id === "master" ? "Output volume" : id === "mic" ? "Microphone volume" : id.replaceAll("_", " "));
+  root.setAttribute("aria-valuemin", "0");
+  root.setAttribute("aria-valuemax", "100");
 
   root.innerHTML = `
     <div class="om-fader-rail">
@@ -134,6 +156,7 @@ function createCustomFader(mountEl, { id, initial = 100, onChange, onMiddleMute 
   }
 
   root.addEventListener("pointerdown", (e) => {
+    if (disabled) return;
     if (e.button === 1) {
       e.preventDefault();
       if (onMiddleMute) onMiddleMute();
@@ -164,8 +187,10 @@ function createCustomFader(mountEl, { id, initial = 100, onChange, onMiddleMute 
 
   root.addEventListener("pointerup", endDrag);
   root.addEventListener("pointercancel", endDrag);
+  root.addEventListener("lostpointercapture", endDrag);
 
   root.addEventListener("dblclick", () => {
+    if (disabled) return;
     paint(100);
     onChange(100);
   });
@@ -174,6 +199,7 @@ function createCustomFader(mountEl, { id, initial = 100, onChange, onMiddleMute 
     "wheel",
     (e) => {
       e.preventDefault();
+      if (disabled) return;
       const step = e.deltaY < 0 ? 2 : -2;
       const next = Math.max(0, Math.min(100, value + step));
       if (next !== value) {
@@ -185,6 +211,7 @@ function createCustomFader(mountEl, { id, initial = 100, onChange, onMiddleMute 
   );
 
   root.addEventListener("keydown", (e) => {
+    if (disabled) return;
     const step = e.shiftKey ? 5 : 1;
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
@@ -202,6 +229,11 @@ function createCustomFader(mountEl, { id, initial = 100, onChange, onMiddleMute 
   mountEl.appendChild(root);
 
   return {
+    setDisabled(next) {
+      disabled = next;
+      root.tabIndex = next ? -1 : 0;
+      root.setAttribute("aria-disabled", String(next));
+    },
     setValue(v) {
       if (draggingId !== id) paint(v);
     },
@@ -252,12 +284,21 @@ function createCustomDropdown(mountEl, { onSelect }) {
   const trigger = wrap.querySelector(".om-dropdown-trigger");
   const labelEl = wrap.querySelector(".om-dropdown-label");
   const menu = wrap.querySelector(".om-dropdown-menu");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.setAttribute("aria-label", mountEl.id === "dd-output" ? "Output device" : "Input device");
+  wrap.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") {
+      closeIfOutside(null);
+      trigger.focus();
+    }
+  });
 
   function closeIfOutside(target) {
     if (isOpen && (!target || !wrap.contains(target))) {
       isOpen = false;
       wrap.classList.remove("is-open");
       menu.classList.add("hidden");
+      trigger.setAttribute("aria-expanded", "false");
     }
   }
   openDropdowns.add(closeIfOutside);
@@ -295,6 +336,7 @@ function createCustomDropdown(mountEl, { onSelect }) {
     isOpen = !isOpen;
     wrap.classList.toggle("is-open", isOpen);
     menu.classList.toggle("hidden", !isOpen);
+    trigger.setAttribute("aria-expanded", String(isOpen));
     if (isOpen) renderMenu();
   });
 
@@ -304,7 +346,10 @@ function createCustomDropdown(mountEl, { onSelect }) {
   return {
     setItems(nextItems) {
       const def = nextItems.find((d) => d.is_default) || nextItems[0];
+      trigger.disabled = nextItems.length === 0;
+      if (selectedId === (def?.id || "") && JSON.stringify(items) === JSON.stringify(nextItems)) return def ? def.name : "Unavailable";
       items = nextItems;
+      trigger.disabled = items.length === 0;
       selectedId = def ? def.id : "";
       labelEl.textContent = def ? def.name : "No Endpoint";
       if (isOpen) renderMenu();
@@ -354,6 +399,7 @@ function createToggle(mountEl, initial, onChange) {
   btn.type = "button";
   btn.className = `om-toggle ${state ? "is-on" : ""}`;
   btn.setAttribute("role", "switch");
+  btn.setAttribute("aria-label", mountEl.id === "tog-autostart" ? "Launch at Windows startup" : "Always on top");
   btn.innerHTML = `<span class="om-toggle-knob"></span>`;
 
   function paint() {
@@ -523,35 +569,18 @@ function createColorStudio(mountEl, initialHex, onChange) {
 }
 
 function scheduleRpc(slot, command, payload) {
-  if (rpcQueue.has(slot)) {
-    rpcQueue.get(slot).payload = payload;
-    return;
-  }
-  const item = { payload };
-  rpcQueue.set(slot, item);
-  requestAnimationFrame(async () => {
-    const latest = item.payload;
-    rpcQueue.delete(slot);
-    try {
-      await invoke(command, latest);
-    } catch (err) {
-      console.error(command, err);
-    }
-  });
+  commands.schedule(slot, command, payload);
+}
+function selectDevice(deviceId) {
+  scheduleRpc("device", "set_default_audio_device", { deviceId });
 }
 
 const outputDropdown = createCustomDropdown(document.getElementById("dd-output"), {
-  onSelect: async (deviceId) => {
-    await invoke("set_default_audio_device", { deviceId });
-    refreshMixer();
-  },
+  onSelect: selectDevice,
 });
 
 const inputDropdown = createCustomDropdown(document.getElementById("dd-input"), {
-  onSelect: async (deviceId) => {
-    await invoke("set_default_audio_device", { deviceId });
-    refreshMixer();
-  },
+  onSelect: selectDevice,
 });
 
 const masterValEl = document.getElementById("master-val");
@@ -574,7 +603,7 @@ function paintMasterMute() {
 masterMuteBtn.addEventListener("click", async () => {
   masterMuted = !masterMuted;
   paintMasterMute();
-  await invoke("set_master_audio", { volume: null, muted: masterMuted });
+  scheduleRpc("master", "set_master_audio", { volume: null, muted: masterMuted });
 });
 
 const micValEl = document.getElementById("mic-val");
@@ -597,7 +626,7 @@ function paintMicMute() {
 micMuteBtn.addEventListener("click", async () => {
   micMuted = !micMuted;
   paintMicMute();
-  await invoke("set_mic_audio", { volume: null, muted: micMuted });
+  scheduleRpc("mic", "set_mic_audio", { volume: null, muted: micMuted });
 });
 
 createSegmented(
@@ -666,7 +695,7 @@ function buildAppStrip(app) {
     muteBtn.innerHTML = renderIconMarkup(
       entry.app.muted ? "speaker-muted" : "speaker"
     );
-    await invoke("set_app_audio", {
+    scheduleRpc(`app_${entry.app.key}`, "set_app_audio", {
       key: entry.app.key,
       pids: entry.app.pids,
       volume: null,
@@ -696,11 +725,17 @@ function updateAppStrip(entry, app) {
 }
 
 async function refreshMixer() {
+  if (!isTauri()) return;
+  if (refreshRunning || commands.busy || draggingId) return;
+  refreshRunning = true;
+  const revision = commands.revision;
   try {
     const state = await invoke("get_mixer_state", {
       includeInactive: prefs.showInactive,
     });
 
+    if (commands.busy || commands.revision !== revision || draggingId) return;
+    document.getElementById("audio-status").classList.add("hidden");
     const outLabel = outputDropdown.setItems(state.output_devices);
     const inLabel = inputDropdown.setItems(state.input_devices);
     document.getElementById("master-sub").textContent = outLabel;
@@ -714,6 +749,11 @@ async function refreshMixer() {
     masterMuted = state.master_muted;
     paintMasterMute();
 
+    const outputAvailable = state.output_devices.some(device => device.is_default);
+    masterFader.setDisabled(!outputAvailable);
+    masterMuteBtn.disabled = !outputAvailable;
+    micFader.setDisabled(!state.mic_available);
+    micMuteBtn.disabled = !state.mic_available;
     document.getElementById("mic-row").style.opacity = state.mic_available ? "1" : "0.45";
     if (draggingId !== "mic") {
       const cPct = Math.round(state.mic_volume * 100);
@@ -737,8 +777,9 @@ async function refreshMixer() {
     if (visibleApps.length === 0) {
       for (const [, entry] of appStrips) entry.el.remove();
       appStrips.clear();
-      if (!emptyEl) {
-        const box = document.createElement("div");
+      peakMemory.clear();
+      {
+        const box = emptyEl || document.createElement("div");
         box.className = "empty-box";
         box.textContent = q
           ? `No channels matching "${searchFilter}"`
@@ -769,15 +810,22 @@ async function refreshMixer() {
       if (!activeKeys.has(key)) {
         entry.el.remove();
         appStrips.delete(key);
+        peakMemory.delete(`app_${key}`);
       }
     }
   } catch (err) {
-    console.error("Audio state error:", err);
+    const box = document.getElementById("audio-status");
+    box.textContent = `Audio unavailable. Check your Windows sound devices, then refresh. ${err}`;
+    box.classList.remove("hidden");
+  } finally {
+    refreshRunning = false;
   }
 }
 
 async function tickMeters() {
-  if (document.hidden) return;
+  if (!isTauri()) return;
+  if (document.hidden || metersRunning) return;
+  metersRunning = true;
   try {
     const snap = await invoke("get_audio_meters");
     masterFader.setMeter(snap.master_peak);
@@ -791,7 +839,9 @@ async function tickMeters() {
     for (const [key, entry] of appStrips.entries()) {
       entry.fader.setMeter(snap.app_peaks[key] || 0);
     }
-  } catch {}
+  } catch {} finally {
+    metersRunning = false;
+  }
 }
 
 const VAR_MAP = {
@@ -1072,9 +1122,9 @@ async function syncWindowPreferences() {
 createSegmented(
   document.getElementById("seg-close-mode"),
   [
-    { label: "Keep in Taskbar", value: "taskbar" },
-    { label: "Tray Only", value: "tray" },
-    { label: "Exit App", value: "quit" },
+    { label: "Hide to tray", value: "tray" },
+    { label: "Minimize", value: "taskbar" },
+    { label: "Quit", value: "quit" },
   ],
   prefs.closeMode,
   (mode) => {
@@ -1091,7 +1141,10 @@ const autostartToggle = createToggle(
     try {
       const actual = await invoke("set_autostart_enabled", { enabled });
       autostartToggle.setValue(actual);
-    } catch {}
+    } catch (error) {
+      autostartToggle.setValue(!enabled);
+      showError(`Could not change startup setting: ${error}`);
+    }
   }
 );
 
@@ -1123,10 +1176,7 @@ window.addEventListener("keydown", async (e) => {
   if (e.key === "Escape") {
     recordingHotkey = false;
     hotkeyBtn.classList.remove("is-recording");
-    prefs.hotkey = "None";
-    savePrefs();
-    await invoke("set_global_hotkey", { shortcut: "None" });
-    hotkeyBtn.textContent = "Disabled";
+    hotkeyBtn.textContent = prefs.hotkey;
     return;
   }
 
@@ -1149,8 +1199,9 @@ window.addEventListener("keydown", async (e) => {
     prefs.hotkey = combo;
     savePrefs();
     hotkeyBtn.textContent = combo;
-  } catch {
-    hotkeyBtn.textContent = "Key In Use";
+  } catch (error) {
+    hotkeyBtn.textContent = prefs.hotkey;
+    showError(`Shortcut unavailable: ${error}`);
   }
 });
 
@@ -1206,7 +1257,10 @@ document.getElementById("btn-quit").addEventListener("click", () => {
   invoke("quit_application");
 });
 
-listen("external-audio-updated", () => refreshMixer());
+if (isTauri()) listen("external-audio-updated", () => refreshMixer());
+document.getElementById("app-status").addEventListener("click", (event) => event.currentTarget.classList.add("hidden"));
+document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshMixer(); });
+document.querySelectorAll("button[title]").forEach((button) => button.setAttribute("aria-label", button.title));
 
 async function checkAppUpdate() {
   try {
@@ -1219,19 +1273,34 @@ async function checkAppUpdate() {
     btn.addEventListener("click", async () => {
       btn.disabled = true;
       btn.textContent = "Installing...";
-      await update.downloadAndInstall();
-      await relaunch();
+      try {
+        await update.downloadAndInstall();
+        await relaunch();
+      } catch (error) {
+        btn.disabled = false;
+        btn.textContent = "Retry";
+        showError(`Update failed: ${error}`);
+      }
     });
   } catch {}
 }
 
 refreshAllStaticIcons();
-syncWindowPreferences();
-if (prefs.hotkey && prefs.hotkey !== "Alt+Shift+M") {
-  invoke("set_global_hotkey", { shortcut: prefs.hotkey }).catch(() => {});
+if (isTauri()) {
+  syncWindowPreferences();
+  if (prefs.hotkey && prefs.hotkey !== "Alt+Shift+M") {
+    invoke("set_global_hotkey", { shortcut: prefs.hotkey }).catch((error) => showError(`Could not restore shortcut: ${error}`));
+  }
+  reloadModsCatalog();
+  refreshMixer();
+  setInterval(refreshMixer, 1800);
+  setInterval(tickMeters, 33);
+  checkAppUpdate();
+} else {
+  document.getElementById("audio-status").textContent = "Open the installed OpenMix app to control Windows audio. This browser view only shows the interface.";
+  document.getElementById("audio-status").classList.remove("hidden");
+  masterFader.setDisabled(true);
+  micFader.setDisabled(true);
+  masterMuteBtn.disabled = true;
+  micMuteBtn.disabled = true;
 }
-reloadModsCatalog();
-refreshMixer();
-setInterval(refreshMixer, 1800);
-setInterval(tickMeters, 33);
-checkAppUpdate();
