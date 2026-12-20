@@ -292,7 +292,7 @@ pub fn run() {
             )?;
 
             let mut tray_builder = TrayIconBuilder::with_id("openmix_tray")
-                .tooltip("OpenMix 1.0.2")
+                .tooltip("OpenMix 1.1.0")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {

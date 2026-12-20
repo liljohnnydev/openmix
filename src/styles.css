@@ -1,21 +1,21 @@
 :root {
-  --bg: #0e1013;
-  --surface: #15181d;
-  --surface-alt: #1b2027;
-  --border: #262c35;
-  --text: #eceff4;
-  --muted: #7f8896;
-  --accent: #38c172;
-  --danger: #e05252;
-  --meter-low: #38c172;
-  --meter-high: #e05252;
+  --bg: #141518;
+  --surface: #1b1d22;
+  --surface-alt: #23262d;
+  --border: #2a2e36;
+  --text: #eef0f3;
+  --muted: #8b929e;
+  --accent: #4e9af1;
+  --danger: #d95b5b;
+  --meter-low: #4e9af1;
+  --meter-high: #d95b5b;
   --radius: 6px;
-  --card-opacity: 0.96;
-  --fader-height: 6px;
-  --cap-width: 10px;
-  --cap-height: 18px;
-  --font-sans: "Inter", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+  --card-opacity: 0.98;
+  --fader-height: 4px;
+  --cap-width: 12px;
+  --cap-height: 12px;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Cascadia Mono", "Consolas", ui-monospace, monospace;
 }
 
 * {
@@ -48,7 +48,7 @@ body {
   display: flex;
   flex-direction: column;
   background: var(--bg);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
   overflow: hidden;
 }
 
@@ -65,13 +65,13 @@ body {
 .titlebar {
   position: relative;
   z-index: 5;
-  height: 38px;
-  padding: 0 10px 0 12px;
+  height: 40px;
+  padding: 0 8px 0 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
   flex-shrink: 0;
 }
 
@@ -84,43 +84,26 @@ body {
 .brand-mark {
   width: 18px;
   height: 18px;
-  display: inline-flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 2px;
-  padding: 3px;
-  border: 1px solid var(--border);
-  background: var(--surface-alt);
-  border-radius: 3px;
+  color: var(--text);
+  display: block;
+  flex-shrink: 0;
 }
 
-.brand-mark span {
-  width: 2.5px;
-  height: 45%;
-  background: var(--accent);
-  transition: height 0.06s linear;
-}
-.brand-mark span:nth-child(2) {
-  height: 90%;
-}
-.brand-mark span:nth-child(3) {
-  height: 65%;
+.brand-mark line {
+  transition: transform 0.08s ease-out;
 }
 
 .brand-title {
   font-weight: 600;
-  font-size: 12.5px;
-  letter-spacing: 0.01em;
+  font-size: 13px;
+  letter-spacing: -0.01em;
 }
 
 .brand-ver {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--muted);
-  padding: 1px 5px;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: var(--bg);
+  margin-left: 1px;
 }
 
 .titlebar-tools {
@@ -169,19 +152,16 @@ body {
 .tool-btn:hover {
   color: var(--text);
   background: var(--surface-alt);
-  border-color: var(--border);
 }
 
 .tool-btn.is-active {
   color: var(--accent);
-  border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 12%, transparent);
 }
 
 .tool-close:hover {
   color: #ffffff;
   background: var(--danger);
-  border-color: var(--danger);
 }
 
 .update-strip {
@@ -220,9 +200,9 @@ body {
 
 .panel {
   background: color-mix(in srgb, var(--surface) calc(var(--card-opacity) * 100%), transparent);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   border-radius: var(--radius);
-  padding: 9px 11px;
+  padding: 10px 12px;
 }
 
 .routing-grid {
@@ -363,11 +343,10 @@ body {
 }
 
 .app-cat-icon {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
   border-radius: calc(var(--radius) - 1px);
   background: var(--surface-alt);
-  border: 1px solid var(--border);
   color: var(--muted);
   display: inline-flex;
   align-items: center;
@@ -415,28 +394,27 @@ body {
 
 .mute-btn {
   width: 28px;
-  height: 24px;
+  height: 26px;
   border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--bg);
-  color: var(--text);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   flex-shrink: 0;
-  transition: all 0.12s ease;
+  transition: color 0.12s ease, background 0.12s ease;
 }
 
 .mute-btn:hover {
-  border-color: var(--muted);
+  color: var(--text);
   background: var(--surface-alt);
 }
 
 .mute-btn.is-muted {
   color: var(--danger);
-  border-color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 15%, transparent);
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
 }
 
 .fader-mount {
@@ -459,9 +437,8 @@ body {
   position: relative;
   width: 100%;
   height: var(--fader-height);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 3px;
+  background: color-mix(in srgb, var(--border) 85%, transparent);
+  border-radius: 999px;
   overflow: hidden;
 }
 
@@ -469,16 +446,15 @@ body {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0%;
-  background: color-mix(in srgb, var(--accent) 32%, transparent);
-  border-right: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
 }
 
 .om-fader-meter {
   position: absolute;
   inset: 0 auto 0 0;
   width: 0%;
-  background: linear-gradient(90deg, var(--meter-low) 0%, var(--meter-low) 75%, var(--meter-high) 100%);
-  opacity: 0.85;
+  background: var(--meter-low);
+  opacity: 0.72;
   transition: width 0.04s linear;
 }
 
@@ -522,16 +498,17 @@ body[data-meter="line"] .om-fader-meter {
   height: var(--cap-height);
   transform: translate(-50%, -50%);
   background: var(--text);
-  border: 1px solid var(--bg);
-  border-radius: 2px;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
   pointer-events: none;
-  transition: background 0.1s ease;
+  transition: background 0.12s ease, transform 0.12s ease;
 }
 
 .om-fader:hover .om-fader-cap,
 .om-fader.is-dragging .om-fader-cap {
   background: var(--accent);
+  transform: translate(-50%, -50%) scale(1.12);
 }
 
 .apps-toolbar {
@@ -550,12 +527,8 @@ body[data-meter="line"] .om-fader-meter {
 
 .count-tag {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   color: var(--muted);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  padding: 0 5px;
 }
 
 .apps-actions {
@@ -679,7 +652,7 @@ body[data-meter="line"] .om-fader-meter {
 
 .drawer {
   position: absolute;
-  inset: 38px 0 0 0;
+  inset: 40px 0 0 0;
   z-index: 25;
   background: var(--bg);
   display: flex;

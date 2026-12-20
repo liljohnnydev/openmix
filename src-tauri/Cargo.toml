@@ -1,6 +1,6 @@
 [package]
 name = "openmix"
-version = "1.0.2"
+version = "1.1.0"
 description = "Native Windows per-app audio mixer, endpoint router, and customizable tray utility"
 authors = ["liljohnnydev"]
 license = "MIT"

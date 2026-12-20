@@ -4,6 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OpenMix</title>
+    <link rel="icon" type="image/svg+xml" href="/src/assets/openmix-dial.svg" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body data-meter="continuous">
@@ -12,13 +13,12 @@
 
       <header class="titlebar" data-tauri-drag-region>
         <div class="brand" data-tauri-drag-region>
-          <div class="brand-mark" aria-hidden="true">
-            <span id="orb-b1"></span>
-            <span id="orb-b2"></span>
-            <span id="orb-b3"></span>
-          </div>
+          <svg class="brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M 17.86 48.85 A 22 22 0 1 1 46.14 48.85" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" />
+            <line id="brand-dial-needle" x1="32" y1="32" x2="42.6" y2="21.4" stroke="var(--accent)" stroke-width="6.5" stroke-linecap="round" />
+          </svg>
           <span class="brand-title" data-tauri-drag-region>OpenMix</span>
-          <span class="brand-ver">1.0.2</span>
+          <span class="brand-ver">1.1.0</span>
         </div>
 
         <div class="titlebar-tools">

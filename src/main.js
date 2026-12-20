@@ -441,7 +441,7 @@ function hsvToHex(h, s, v) {
 }
 
 function hexToHsv(hex) {
-  const clean = (hex || "#38c172").replace("#", "");
+  const clean = (hex || "#4e9af1").replace("#", "");
   if (!/^[0-9a-fA-F]{6}$/.test(clean)) return { h: 145, s: 0.71, v: 0.76 };
   const r = parseInt(clean.slice(0, 2), 16) / 255;
   const g = parseInt(clean.slice(2, 4), 16) / 255;
@@ -461,7 +461,7 @@ function hexToHsv(hex) {
 
 function createColorStudio(mountEl, initialHex, onChange) {
   let hsv = hexToHsv(initialHex);
-  const swatches = ["#38c172", "#e59a2e", "#38bdf8", "#a855f7", "#f43f5e", "#ffffff"];
+  const swatches = ["#4e9af1", "#38c172", "#e59a2e", "#a855f7", "#d95b5b", "#e5e7eb"];
 
   const wrap = document.createElement("div");
   wrap.className = "om-color-studio";
@@ -832,9 +832,12 @@ async function tickMeters() {
     micFader.setMeter(snap.mic_peak);
 
     const e = Math.max(snap.master_peak, snap.mic_peak);
-    document.getElementById("orb-b1").style.height = `${35 + Math.min(65, e * 90)}%`;
-    document.getElementById("orb-b2").style.height = `${45 + Math.min(55, e * 120)}%`;
-    document.getElementById("orb-b3").style.height = `${30 + Math.min(70, e * 80)}%`;
+    const needle = document.getElementById("brand-dial-needle");
+    if (needle) {
+      const deg = -20 + Math.min(55, e * 65);
+      needle.style.transformOrigin = "32px 32px";
+      needle.style.transform = `rotate(${deg.toFixed(1)}deg)`;
+    }
 
     for (const [key, entry] of appStrips.entries()) {
       entry.fader.setMeter(snap.app_peaks[key] || 0);
@@ -906,7 +909,7 @@ function applyActiveMod() {
   const computedAccent =
     overrides.accent ||
     (activeMod && activeMod.variables && activeMod.variables.accent) ||
-    "#38c172";
+    "#4e9af1";
   if (colorStudio) colorStudio.setHex(computedAccent);
   if (meterSegmented) meterSegmented.setValue(meterMode);
 
@@ -943,7 +946,7 @@ function renderModsList() {
     item.className = `mod-item ${activeMod && activeMod.id === mod.id ? "is-selected" : ""}`;
 
     const bgCol = (mod.variables && mod.variables.surface) || "#15181d";
-    const acCol = (mod.variables && mod.variables.accent) || "#38c172";
+    const acCol = (mod.variables && mod.variables.accent) || "#4e9af1";
     const txCol = (mod.variables && mod.variables.text) || "#eceff4";
     const iconCount = mod.icons ? Object.keys(mod.icons).length : 0;
 
@@ -995,7 +998,7 @@ async function reloadModsCatalog() {
 
 colorStudio = createColorStudio(
   document.getElementById("custom-color-mount"),
-  "#38c172",
+  "#4e9af1",
   (hex) => {
     overrides.accent = hex;
     saveOverrides();

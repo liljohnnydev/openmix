@@ -3,17 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>OpenMix - Per-App Audio Mixer for Windows</title>
+    <title>OpenMix — Quiet audio mixer for Windows</title>
+    <meta name="description" content="A quiet, native per-application volume mixer and audio device switcher for Windows 10 and 11." />
+    <meta name="theme-color" content="#141518" />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16x16.png" />
+    <link rel="shortcut icon" href="./favicon.ico" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <style>
       :root {
-        --bg: #0c0e11;
-        --surface: #14171c;
-        --border: #252b34;
-        --text: #eceff4;
-        --muted: #808997;
-        --accent: #38c172;
+        --bg: #141518;
+        --surface: #1b1d22;
+        --border: rgba(255, 255, 255, 0.08);
+        --text: #eef0f3;
+        --muted: #8b929e;
+        --accent: #4e9af1;
+        --accent-hover: #64a8f4;
       }
-      * { box-sizing: border-box; margin: 0; padding: 0; }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
       body {
         min-height: 100vh;
         display: flex;
@@ -21,120 +33,136 @@
         justify-content: center;
         background: var(--bg);
         color: var(--text);
-        font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-        padding: 20px;
+        font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        padding: 24px;
       }
-      .card {
+      .shell {
         width: 100%;
-        max-width: 400px;
+        max-width: 420px;
         background: var(--surface);
         border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 28px 24px;
+        border-radius: 10px;
+        padding: 32px 28px 24px;
       }
-      .top {
+      .header {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        margin-bottom: 14px;
+        gap: 12px;
+        margin-bottom: 16px;
       }
       .brand {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 12px;
       }
       .mark {
-        width: 26px;
-        height: 26px;
-        border: 1px solid var(--border);
-        border-radius: 4px;
-        display: inline-flex;
-        align-items: flex-end;
-        justify-content: center;
-        gap: 2.5px;
-        padding: 5px;
-        background: var(--bg);
+        width: 32px;
+        height: 32px;
+        flex-shrink: 0;
+        display: block;
       }
-      .mark span { width: 3px; background: var(--accent); }
-      .mark span:nth-child(1) { height: 50%; }
-      .mark span:nth-child(2) { height: 100%; }
-      .mark span:nth-child(3) { height: 70%; }
-      h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+      h1 {
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.015em;
+        line-height: 1.2;
+      }
       .ver {
-        font-family: "Cascadia Mono", Consolas, monospace;
-        font-size: 11px;
-        color: var(--accent);
-        border: 1px solid var(--border);
-        background: var(--bg);
-        padding: 2px 7px;
-        border-radius: 4px;
+        font-family: "Cascadia Mono", Consolas, ui-monospace, monospace;
+        font-size: 11.5px;
+        color: var(--muted);
+        white-space: nowrap;
       }
-      p {
-        font-size: 13.5px;
+      .lead {
+        font-size: 14px;
         line-height: 1.55;
         color: var(--muted);
-        margin-bottom: 20px;
+        margin-bottom: 24px;
       }
-      .btns { display: flex; flex-direction: column; gap: 8px; }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
       a.btn {
-        height: 38px;
+        height: 40px;
         border-radius: 6px;
         text-decoration: none;
-        font-size: 13px;
-        font-weight: 600;
+        font-size: 13.5px;
+        font-weight: 500;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         gap: 8px;
-        transition: filter 0.12s ease, border-color 0.12s ease;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
       }
-      a.btn svg { width: 15px; height: 15px; }
+      a.btn svg {
+        width: 15px;
+        height: 15px;
+        flex-shrink: 0;
+      }
       .btn-primary {
         background: var(--accent);
-        color: #080a0c;
+        color: #0e1217;
+        font-weight: 600;
       }
-      .btn-primary:hover { filter: brightness(1.07); }
+      .btn-primary:hover {
+        background: var(--accent-hover);
+      }
       .btn-secondary {
-        background: var(--bg);
+        background: transparent;
         color: var(--text);
         border: 1px solid var(--border);
       }
-      .btn-secondary:hover { border-color: var(--muted); }
-      .spec {
-        margin-top: 18px;
-        padding-top: 14px;
+      .btn-secondary:hover {
+        background: rgba(255, 255, 255, 0.04);
+        border-color: rgba(255, 255, 255, 0.16);
+      }
+      .details {
+        margin-top: 24px;
+        padding-top: 16px;
         border-top: 1px solid var(--border);
         display: flex;
-        justify-content: space-between;
-        font-family: "Cascadia Mono", Consolas, monospace;
-        font-size: 11px;
+        flex-wrap: wrap;
+        gap: 8px 18px;
+        font-size: 12px;
         color: var(--muted);
+      }
+      .details span {
+        white-space: nowrap;
       }
     </style>
   </head>
   <body>
-    <main class="card">
-      <div class="top">
+    <main class="shell">
+      <div class="header">
         <div class="brand">
-          <div class="mark" aria-hidden="true"><span></span><span></span><span></span></div>
+          <svg class="mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M 17.86 48.85 A 22 22 0 1 1 46.14 48.85" stroke="#eef0f3" stroke-width="6.5" stroke-linecap="round" />
+            <line x1="32" y1="32" x2="42.6" y2="21.4" stroke="#4e9af1" stroke-width="6.5" stroke-linecap="round" />
+          </svg>
           <h1>OpenMix</h1>
         </div>
-        <span id="ver-tag" class="ver">v1.0.2</span>
+        <span id="ver-tag" class="ver">v1.1.0</span>
       </div>
 
-      <p>Adjust app volumes, mute your microphone, and switch sound devices from the Windows system tray. OpenMix stays out of the way until you need it.</p>
+      <p class="lead">
+        Adjust app volumes, mute your microphone, and switch sound devices from the Windows system tray. OpenMix stays out of the way until you need it.
+      </p>
 
-      <div class="btns">
+      <div class="actions">
         <a id="dl-btn" class="btn btn-primary" href="https://github.com/liljohnnydev/openmix/releases/latest">
           <svg viewBox="0 0 16 16" fill="none"><path d="M8 2.5V10.5M8 10.5L4.8 7.3M8 10.5L11.2 7.3M3 13H13" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <span>Download Installer (x64)</span>
+          <span>Download for Windows (x64)</span>
         </a>
         <a class="btn btn-secondary" href="https://github.com/liljohnnydev/openmix" target="_blank" rel="noopener noreferrer">
-          <span>GitHub Repository</span>
+          <span>View Source on GitHub</span>
         </a>
       </div>
 
-      <div class="spec">
+      <div class="details">
         <span>Windows 10 / 11</span>
         <span>System tray mixer</span>
         <span>MIT License</span>
