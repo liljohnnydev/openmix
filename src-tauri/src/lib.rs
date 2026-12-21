@@ -1,7 +1,5 @@
 mod audio;
-mod mods;
 
-use std::collections::HashMap;
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Mutex;
 use tauri::{
@@ -126,14 +124,6 @@ fn set_window_preferences(
 }
 
 #[tauri::command]
-fn window_minimize(app: AppHandle) {
-    if let Some(window) = app.get_webview_window("main") {
-        let _ = window.set_skip_taskbar(false);
-        let _ = window.minimize();
-    }
-}
-
-#[tauri::command]
 fn window_close_action(app: AppHandle) {
     perform_close_behavior(&app);
 }
@@ -180,44 +170,6 @@ fn set_global_hotkey(app: AppHandle, shortcut: String) -> Result<String, String>
 }
 
 #[tauri::command]
-fn open_github_repo() -> Result<(), String> {
-    #[cfg(windows)]
-    {
-        std::process::Command::new("explorer.exe")
-            .arg("https://github.com/liljohnnydev/openmix")
-            .spawn()
-            .map_err(|e| e.to_string())?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
-fn get_mods_catalog(app: AppHandle) -> Result<mods::ModsCatalog, String> {
-    mods::scan_catalog(&app)
-}
-
-#[tauri::command]
-fn import_mod_folder(app: AppHandle, source: String) -> Result<mods::LoadedMod, String> {
-    mods::import_mod(&app, &source)
-}
-
-#[tauri::command]
-fn save_custom_mod(
-    app: AppHandle,
-    folder_name: String,
-    display_name: String,
-    meter_style: String,
-    variables: HashMap<String, String>,
-) -> Result<mods::LoadedMod, String> {
-    mods::save_new_mod(&app, &folder_name, &display_name, &meter_style, variables)
-}
-
-#[tauri::command]
-fn open_mods_folder(app: AppHandle) -> Result<String, String> {
-    mods::open_primary_mods_dir(&app)
-}
-
-#[tauri::command]
 fn quit_application(app: AppHandle) {
     app.exit(0);
 }
@@ -228,7 +180,6 @@ pub fn run() {
         .plugin(tauri_plugin_single_instance::init(|app, _, _| {
             restore_main_window(app);
         }))
-        .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_positioner::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -244,11 +195,6 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            #[cfg(desktop)]
-            let _ = app
-                .handle()
-                .plugin(tauri_plugin_updater::Builder::new().build());
-
             let initial_shortcut = if app.global_shortcut().register("Alt+Shift+M").is_ok() {
                 "Alt+Shift+M"
             } else {
@@ -263,7 +209,6 @@ pub fn run() {
                     let _ = std::fs::write(marker, b"1");
                 }
             }
-            let _ = mods::candidate_mods_dirs(app.handle());
 
             let show_item = MenuItem::with_id(app, "show", "Open OpenMix", true, None::<&str>)?;
             let sep1 = PredefinedMenuItem::separator(app)?;
@@ -292,7 +237,7 @@ pub fn run() {
             )?;
 
             let mut tray_builder = TrayIconBuilder::with_id("openmix_tray")
-                .tooltip("OpenMix 1.1.0")
+                .tooltip("OpenMix 1.2.0")
                 .menu(&tray_menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
@@ -361,16 +306,10 @@ pub fn run() {
             set_app_audio,
             set_default_audio_device,
             set_window_preferences,
-            window_minimize,
             window_close_action,
             get_autostart_enabled,
             set_autostart_enabled,
             set_global_hotkey,
-            open_github_repo,
-            get_mods_catalog,
-            import_mod_folder,
-            save_custom_mod,
-            open_mods_folder,
             quit_application
         ])
         .run(tauri::generate_context!())

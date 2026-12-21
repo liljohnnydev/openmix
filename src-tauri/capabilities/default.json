@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Desktop window and process permissions for OpenMix",
+  "description": "Desktop window permissions for OpenMix",
   "windows": ["main"],
   "permissions": [
     "core:default",
@@ -13,8 +13,6 @@
     "core:window:allow-show",
     "core:window:allow-hide",
     "core:window:allow-set-focus",
-    "core:window:allow-close",
-    "process:default",
-    "updater:default"
+    "core:window:allow-close"
   ]
 }

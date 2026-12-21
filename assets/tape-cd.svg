@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title">
+  <title id="title">OpenMix tape and disc</title>
+  <g fill="none" stroke="#f3f3f1" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M50 14v72M50 22H20a8 8 0 0 0-8 8v40a8 8 0 0 0 8 8h30"/>
+    <circle cx="31" cy="48" r="8"/>
+    <path d="m24 78 5-12h21M50 14a36 36 0 0 1 0 72M50 38a12 12 0 0 1 0 24"/>
+  </g>
+</svg>

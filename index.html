@@ -4,38 +4,24 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>OpenMix</title>
-    <link rel="icon" type="image/svg+xml" href="/src/assets/openmix-dial.svg" />
+    <link rel="icon" type="image/svg+xml" href="/assets/tape-cd.svg" />
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body data-meter="continuous">
     <div id="app-frame" class="app-frame">
-      <div id="bg-layer" class="bg-layer"></div>
 
       <header class="titlebar" data-tauri-drag-region>
         <div class="brand" data-tauri-drag-region>
-          <svg class="brand-mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
-            <path d="M 17.86 48.85 A 22 22 0 1 1 46.14 48.85" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" />
-            <line id="brand-dial-needle" x1="32" y1="32" x2="42.6" y2="21.4" stroke="var(--accent)" stroke-width="6.5" stroke-linecap="round" />
-          </svg>
+          <img class="brand-mark" src="/assets/tape-cd.svg" width="22" height="22" alt="" />
           <span class="brand-title" data-tauri-drag-region>OpenMix</span>
-          <span class="brand-ver">1.1.0</span>
+          <span class="brand-ver">1.2.0</span>
         </div>
 
         <div class="titlebar-tools">
-          <button id="btn-pin" class="tool-btn" title="Always on Top" data-icon-slot="pin"></button>
-          <button id="btn-mods" class="tool-btn" title="Appearance" data-icon-slot="mods"></button>
-          <button id="btn-settings" class="tool-btn" title="Preferences" data-icon-slot="settings"></button>
-          <button id="btn-github" class="tool-btn" title="GitHub Repository" data-icon-slot="github"></button>
-          <span class="titlebar-sep"></span>
-          <button id="btn-min" class="tool-btn" title="Minimize to Taskbar" data-icon-slot="minimize"></button>
-          <button id="btn-close" class="tool-btn tool-close" title="Close" data-icon-slot="close"></button>
+          <button id="btn-settings" class="tool-btn" title="Settings" data-icon-slot="settings"></button>
+          <button id="btn-close" class="tool-btn tool-close" title="Hide to tray" data-icon-slot="close"></button>
         </div>
       </header>
-
-      <div id="update-strip" class="update-strip hidden">
-        <span id="update-msg">Update available</span>
-        <button id="btn-install-update" class="action-btn">Install</button>
-      </div>
 
       <button id="app-status" class="status-note error-note hidden" title="Dismiss message" role="alert"></button>
       <main class="mixer-body">
@@ -43,11 +29,11 @@
         <section class="panel routing-panel">
           <div class="routing-grid">
             <div class="route-cell">
-              <span class="field-label">OUTPUT</span>
+              <span class="field-label">Output device</span>
               <div id="dd-output"></div>
             </div>
             <div class="route-cell">
-              <span class="field-label">INPUT</span>
+              <span class="field-label">Input device</span>
               <div id="dd-input"></div>
             </div>
           </div>
@@ -87,7 +73,7 @@
 
         <div class="apps-toolbar">
           <div class="apps-heading">
-            <span class="section-tag">APPLICATIONS</span>
+            <span class="section-tag">Apps</span>
             <span id="apps-count" class="count-tag">0</span>
           </div>
           <div class="apps-actions">
@@ -100,88 +86,17 @@
         <section id="apps-container" class="apps-container"></section>
       </main>
 
-      <aside id="drawer-mods" class="drawer hidden">
-        <div class="drawer-head">
-          <div>
-            <div class="drawer-title">Appearance</div>
-            <div id="mods-dir-label" class="drawer-sub">custommodifs/</div>
-          </div>
-          <div class="drawer-head-btns">
-            <button id="btn-open-mods-dir" class="ghost-btn" title="Open custommodifs in Explorer">
-              <span data-icon-slot="folder"></span>
-              <span>Folder</span>
-            </button>
-            <button id="btn-rescan-mods" class="ghost-btn">Rescan</button>
-            <button class="tool-btn" aria-label="Close panel" data-close-drawer="drawer-mods" data-icon-slot="close"></button>
-          </div>
-        </div>
-
-        <div class="drawer-content">
-          <div class="block-label">THEMES</div>
-          <div id="mods-list" class="mods-list"></div>
-
-          <div class="block-label">IMPORT THEME</div>
-          <div class="inline-form">
-            <input id="inp-import-mod" class="text-field" type="text" placeholder="Mod folder name or full path..." spellcheck="false" />
-            <button id="btn-import-mod" class="action-btn">Import</button>
-          </div>
-          <div id="mod-import-status" class="status-note hidden"></div>
-
-          <div class="block-label">COLORS AND METERS</div>
-          <div class="tuner-card">
-            <div class="tuner-row">
-              <span class="tuner-label">Accent Color</span>
-              <div id="custom-color-mount"></div>
-            </div>
-
-            <div class="tuner-row">
-              <span class="tuner-label">Meter Mode</span>
-              <div id="seg-meter-style"></div>
-            </div>
-
-            <div class="tuner-row">
-              <div class="tuner-split">
-                <span class="tuner-label">Surface Opacity</span>
-                <span id="val-opacity" class="mono-val">96%</span>
-              </div>
-              <div id="scrub-opacity"></div>
-            </div>
-
-            <div class="tuner-row">
-              <div class="tuner-split">
-                <span class="tuner-label">Corner Radius</span>
-                <span id="val-radius" class="mono-val">6px</span>
-              </div>
-              <div id="scrub-radius"></div>
-            </div>
-
-            <div class="save-mod-bar">
-              <input id="inp-save-mod-name" class="text-field" type="text" placeholder="Theme name..." spellcheck="false" />
-              <button id="btn-save-mod" class="ghost-btn">Save theme</button>
-            </div>
-          </div>
-        </div>
-      </aside>
-
       <aside id="drawer-settings" class="drawer hidden">
         <div class="drawer-head">
           <div>
-            <div class="drawer-title">Preferences</div>
-            <div class="drawer-sub">Startup, tray icon, and keyboard shortcut</div>
+            <div class="drawer-title">Settings</div>
+            <div class="drawer-sub">OpenMix runs in the tray when the window closes.</div>
           </div>
           <button class="tool-btn" aria-label="Close panel" data-close-drawer="drawer-settings" data-icon-slot="close"></button>
         </div>
 
         <div class="drawer-content">
           <div class="pref-card">
-            <div class="pref-block">
-              <div class="pref-title">Close Button Behavior</div>
-              <div class="pref-desc">Hide to tray keeps OpenMix running beside the clock. Click its tray icon to reopen the mixer.</div>
-              <div id="seg-close-mode" class="mt-8"></div>
-            </div>
-
-            <div class="row-divider"></div>
-
             <div class="pref-line">
               <div>
                 <div class="pref-title">Launch at Windows Startup</div>
@@ -220,7 +135,6 @@
       </aside>
     </div>
 
-    <style id="custom-mod-css"></style>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

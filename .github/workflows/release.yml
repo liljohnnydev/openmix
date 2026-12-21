@@ -41,6 +41,11 @@ jobs:
       - name: Install Frontend Dependencies
         run: npm ci
 
+      - name: Verify Frontend
+        run: |
+          npm test
+          npm run build
+
       - name: Build and Publish Windows Installers
         uses: tauri-apps/tauri-action@v0
         env:
@@ -48,7 +53,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: "OpenMix v__VERSION__"
-          releaseBody: "Install OpenMix v__VERSION__ using OpenMix___VERSION___x64-setup.exe or OpenMix___VERSION___x64_en-US.msi. SHA-256 checksums are attached in SHA256SUMS.txt."
+          releaseBody: "Windows x64 installers: use the setup EXE for a normal install, or the MSI for managed deployment. SHA-256 checksums are in SHA256SUMS.txt."
           releaseDraft: false
           prerelease: false
 
@@ -72,13 +77,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Sync Optional Updater Manifest
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          VERSION=$(jq -r '.version' src-tauri/tauri.conf.json)
-          gh release download "v${VERSION}" --pattern "latest.json" --dir website --clobber 2>/dev/null || true
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
